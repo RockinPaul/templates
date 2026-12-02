@@ -4,7 +4,10 @@ How to turn an open-source project into a one-click Railway marketplace template
 
 Related repos and deploy links are indexed in [README.md](README.md). The newer `pipecat-railway-template`, `openpencil-railway-template` and `mise-railway-template` also demonstrate native `.railway/railway.ts` authoring. September 9 updates below distinguish verified CLI/API capabilities from the original dashboard-only workflow.
 
-**Source guidance updated 2026-11-17.** Current notes include the initial 14 merges plus the merged
+**Source guidance updated 2026-12-02.** The 2026-12-02 round merged 25 bumps, each tested before
+merging on a one-click copy switched to its PR branch; the live OpenKnowledge and ReMe reference
+projects then upgraded on merge after a volume backup. HertzBeat, gortex and LongMemory were held
+(open items in §5.8, §5.14, §5.17 and §8). Earlier notes include the initial 14 merges plus the merged 2026-11-17
 Cognee, Laminar, Marmot and Orca upgrades. Original dated deployment measurements remain historical
 evidence. The newer Linux/amd64 rehearsals below are local tests; Orca’s separately identified Railway
 reference rollout is in §5.21. Neither source maintenance nor those tests republish marketplace
@@ -332,7 +335,7 @@ Whatever the app's trust model, with the maps above it receives `X-Forwarded-For
 |---|---|---|
 | plain Postgres | `ghcr.io/railwayapp-templates/postgres-ssl:18` | Railway's own; keeps `/var/lib/postgresql/data`; ships `PG*` alias variables and `SSL_CERT_DAYS`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=60` |
 | pgvector | `pgvector/pgvector:pg17` | used by Multica |
-| pg_search / BM25 | `paradedb/paradedb:v0.25.11-pg17` (was v0.22.2; see the WeKnora case file for the catalog upgrade) | official-postgres based: `PGDATA` subdirectory required; **do not** set `PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE` on the service — ParadeDB's init script runs plain `psql` that honours them and dies with "could not translate host name"; reference the service's `POSTGRES_*` and `RAILWAY_PRIVATE_DOMAIN` instead |
+| pg_search / BM25 | `paradedb/paradedb:v0.25.11-pg17` (was v0.22.2; see the WeKnora case file for the catalog upgrade — the template definition itself kept deploying v0.22.2 until 2026-12-02) | official-postgres based: `PGDATA` subdirectory required; **do not** set `PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE` on the service — ParadeDB's init script runs plain `psql` that honours them and dies with "could not translate host name"; reference the service's `POSTGRES_*` and `RAILWAY_PRIVATE_DOMAIN` instead |
 
 Upstream init scripts on a fresh database can print scary tracebacks and then recover (Observal: `DuplicateColumnError` from `alembic upgrade` after `create_all`, followed by "Fresh database detected: stamping"). Document it so deployers don't file bugs.
 
@@ -354,6 +357,25 @@ plus the stock alias variables (`REDISHOST`, `REDISPORT`, `REDISUSER`, `REDISPAS
 - The Python `mcp` SDK's DNS-rebinding guard returns **HTTP 421** behind Railway's proxy: `streamable_http_app(transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))` (or the project's env flag, e.g. cognee's `MCP_DISABLE_DNS_REBINDING_PROTECTION=true`).
 - Client setup lines for the README: `claude mcp add --transport http NAME URL --header "Authorization: Bearer TOKEN"`; OpenCode `headers` object.
 - Read-only tool presets for shared deployments (gortex `GORTEX_TOOLS=readonly`).
+
+**Cognee 1.6.11, merged 2026-12-02:** API 1.6.11 and MCP `main-c78a56f`, the MCP image built from
+the v1.6.11 release commit itself (its package lockfile still pins the cognee library at 1.6.9, which
+only matters outside API mode). Rehearsed on Railway as an in-place upgrade: a one-click 1.6.8 copy,
+an OpenAI-compatible stub service in the scratch project for the LLM and 3072-dimensional
+embeddings, seven datasets cognified (one document shared by two of them), then both services
+switched to the PR branch. The API ran Alembic `e3f1a9c5b7d2 -> 3cb1c5e71f26` and
+`postgres_graph_source_ref_tables`, which moved all 37 node and 36 edge source references out of the
+array columns into `graph_node_source_ref` / `graph_edge_source_ref`; datasets, documents,
+per-entity reference counts, searches and MCP `recall` survived, and new documents wrote to the new
+tables. New pgvector collections are `halfvec` and need pgvector 0.7.0 or newer: the template's
+`postgres-ssl:18` reported 0.8.7, but an extension's version is fixed at `CREATE EXTENSION`, so check
+`extversion` on an older database. Existing collections stay `vector`. The SDK-1707 upgrade stop
+refuses only a database last migrated before cognee 1.5 (`rekey_fork_document_ids` is a 1.5.0
+migration) whose graph has documents shared by several datasets; that one goes through 1.6.10
+first. Two stub facts: instructor's JSON mode sends `response_format: json_object` with the schema
+written into the prompt, so the stub has to parse the largest JSON object out of the messages; and
+entity names the stub returns must occur in the chunk text, or extraction keeps nothing. The live
+`cognee-memory` project stays on 1.6.4 on purpose.
 
 **Cognee source update, merged 2026-11-17:** API 1.6.8 and MCP `main-5870f15` were rehearsed as
 a pair on the actual Railway `postgres-ssl:18` source image (current PostgreSQL 18.6/pgvector 0.8.7),
@@ -393,7 +415,7 @@ $RUN_AS /app/entrypoint.sh; exec $RUN_AS python -m uvicorn main:app --host '' --
 
 ### 5.7 First-admin patterns and how to document them
 
-- **Bootstrap email at startup** (WeKnora `WEKNORA_BOOTSTRAP_SYSTEM_ADMIN_EMAIL`): register first, then set the variable and redeploy once; the log says "will retry on next restart" until then. Expose it as an empty optional template variable.
+- **Bootstrap email at startup** (WeKnora `WEKNORA_BOOTSTRAP_SYSTEM_ADMIN_EMAIL`): register first, then set the variable and redeploy once; the log says "will retry on next restart" until then. Expose it as an empty optional template variable. Since v0.9.1 it also promotes at sign-up: set it before registering and that account is system admin at once, no redeploy (both paths apply only while there is no system admin).
 - **Seeded demo accounts** (Observal `SEED_DEMO_ACCOUNTS`, `DEMO_*_PASSWORD=${{secret(24)}}`): document how to read the generated password from the service variables, create the real admin, and delete demo users manually (auto-cleanup only fired for SCIM in 1.13.1 — verify claims like this by calling the API).
 - **Template-generated token** (`${{secret(48)}}`) for headless services; put the exact client command in the README.
 - **Loopback-only bootstrap endpoints** cannot be used behind Railway's proxy; say so.
@@ -401,6 +423,8 @@ $RUN_AS /app/entrypoint.sh; exec $RUN_AS python -m uvicorn main:app --host '' --
 ### 5.8 Caddy as an authenticating proxy (gortex web)
 
 `basic_auth` on everything except `/healthz`; `/healthz` proxied to the app (not a static 200) so a dead UI fails the check; API paths reverse-proxied with `header_up Authorization "Bearer {$TOKEN}"`; `flush_interval -1` for SSE; `caddy hash-password` at start; run as the `node` user. Note `pkill -f "node server.js"` does not match a Next.js standalone server (`next-server`). **Same-origin at the proxy (gortex v0.64.8):** the daemon now refuses any request carrying a browser `Origin`, even with a valid token, and browsers send `Origin` on the UI's own POSTs. Rather than teach the daemon the web domain (`--http-allowed-origin`), Caddy does the check: `@crosssite expression {header.Origin} != "" && {header.Origin} != "https://" + {host} && {header.Origin} != "http://" + {hostport}` → `respond @crosssite 403`, then `header_up -Origin` on the `/v1` proxy. Redeploy both services together; a new daemon behind the old web image refuses the UI's POSTs.
+
+**Open (2026-12-02): the default config fills the volume.** The template indexes gortex's own repo by default, and on both v0.64.11 (the live template) and v0.64.12 the first full index grew the SQLite WAL to 4.3–4.5 GB within a minute on the 5120 MB volume: "disk I/O error", "startup track failed", the repo reported "not indexed" — while `/healthz` stayed green. Upstream's 1 GiB `GORTEX_SQLITE_WAL_BOUND_MB` did not hold for that first index. v0.64.12 also answers 401 to a token in the query string (was 200). PR #1 (0.64.12) is open; the fix is pending a 10 GB measurement. *(To be completed.)*
 
 ### 5.9 Bearer-token gateway plus an unauthenticated private port, two processes in one container (EverOS)
 
@@ -419,12 +443,16 @@ EverOS ships **no authentication**, and its official plugins (OpenClaw, Hermes, 
 
 	@health path /health                   # open, but proxied (not a static 200) so a dead app fails the check
 	handle @health {
-		reverse_proxy 127.0.0.1:{$EVEROS_API__PORT}
+		reverse_proxy 127.0.0.1:{$EVEROS_API__PORT} {
+			header_up Host {upstream_hostport}   # 1.8.0 refuses public host names (see below)
+		}
 	}
 
 	@preflight method OPTIONS              # browsers send OPTIONS without Authorization
 	handle @preflight {
-		reverse_proxy 127.0.0.1:{$EVEROS_API__PORT}
+		reverse_proxy 127.0.0.1:{$EVEROS_API__PORT} {
+			header_up Host {upstream_hostport}
+		}
 	}
 
 	@authed header Authorization "Bearer {$API_TOKEN}"
@@ -433,6 +461,7 @@ EverOS ships **no authentication**, and its official plugins (OpenClaw, Hermes, 
 			max_size 64MB
 		}
 		reverse_proxy 127.0.0.1:{$EVEROS_API__PORT} {
+			header_up Host {upstream_hostport}
 			flush_interval -1
 		}
 	}
@@ -470,6 +499,20 @@ belong under `[llm.decider]` (the old name warns). Keep the tokenizer unchanged 
 cascade rebuild. Baked wrapper fields were checked against tagged source; custom configs and an
 existing root were not rehearsed.
 
+**EverOS 1.8.0, merged 2026-12-02 — breaking for this template.** 1.8.0 answers `403
+CROSS_SITE_REFUSED` to any public host name in `Host` that is not in `[api] allowed_hosts`, `/health`
+included, so through the old Caddyfile Railway's probe (`Host: healthcheck.railway.app`), the
+Railway domain and any custom domain all got 403. The fix is the `header_up Host
+{upstream_hostport}` now in all three proxies above, which hands the app the loopback address it
+accepts (`EVEROS_API__ALLOWED_HOSTS` is the alternative); the bearer token remains the guard on the
+public port, and the private `everos.railway.internal:8000` is accepted as before. CORS is closed
+too: a browser app on another origin needs `EVEROS_API__CORS_ORIGINS` (a JSON list; `["*"]` is
+refused at startup). Also new: every accepted `/memory/add` is written to a raw input log on the
+volume for 30 days (`EVEROS_MEMORIZE__INPUT_LOG__ENABLED=false` turns it off), message ids changed
+(do not resend batches the old version accepted), and the first start rebuilds each vector index
+once in the background. `EVEROS_LOG_FORMAT=json` has no effect on 1.7 or 1.8. A real-LLM add →
+flush → search was not part of the check.
+
 ### 5.10 A many-service stack wired entirely by references (Notesnook, 6 services)
 
 Notesnook's sync server is MongoDB + MinIO + four app services (identity, sync, sse, monograph) that each need their own public domain and must all agree on shared hosts and secrets. The template deploys with **two optional inputs**; everything else is references baked at generation. The moves that got it there:
@@ -482,12 +525,14 @@ Notesnook's sync server is MongoDB + MinIO + four app services (identity, sync, 
 
 Verification is the real client's path, not hand-typed requests: signup is `POST /users` (form `email`,`password`,`client_id=notesnook`) returning an access token; attachment round-trip is `PUT /s3?name=` then `GET /s3?name=` — and curl needs `--upload-file --http1.1`, because `--data-binary` over HTTP/2 sends the body as zero bytes and the server reports `Sent 0 request content bytes`.
 
+**v1.0-beta.52 (2026-12-02).** `identity`, `notesnook-server` and `sse` moved from beta.46; `monograph` 1.3.1 is still upstream's newest. Attachments are now served as `application/octet-stream` with `Content-Disposition: attachment`, and new uploads must be named by hash (letters and digits, 1–64 characters): `PUT /s3?name=page.html` answers 400, so a verification upload needs a hex name. Beta.49's release notes say password-reset and email-confirmation link keys now live in MongoDB; **that applies only to the opt-in OpenIddict engine** (`IDENTITY_ENGINE=openiddict`). The default engine this template runs still keeps them in the container, so links sent before an `identity` redeploy stop working — confirmed by finding no `dataprotection.keys` collection after the upgrade. Rehearsed as an in-place upgrade on Railway: the account signed in (wrong password 400, bad token 401), the old attachment downloaded byte-identical, and `INSTANCE_NAME` / `DISABLE_SIGNUPS` kept their template defaults.
+
 ### 5.11 A one-service, multi-provider browser voice starter (Pipecat)
 
-[Pipecat](https://github.com/pipecat-ai/pipecat) is a framework, so the [template](https://github.com/RockinPaul/pipecat-railway-template) supplies the small session API, bot lifecycle and bundled browser client. It pins Pipecat **1.16.0** on Python **3.12.14**, runs as an unprivileged app user, and exposes one HTTP service with `/health`. There is no database, persistent volume, queue or separate frontend service; Daily is the external WebRTC transport, not another Railway container.
+[Pipecat](https://github.com/pipecat-ai/pipecat) is a framework, so the [template](https://github.com/RockinPaul/pipecat-railway-template) supplies the small session API, bot lifecycle and bundled browser client. It pins Pipecat **1.17.0** on Python **3.12.14**, runs as an unprivileged app user, and exposes one HTTP service with `/health`. There is no database, persistent volume, queue or separate frontend service; Daily is the external WebRTC transport, not another Railway container.
 
 - **Provider-dependent requirements.** `DAILY_API_KEY` and the generated `ACCESS_PASSWORD` are always required. `AI_PROVIDER` selects OpenAI Realtime, Gemini Live, Grok Voice, OpenRouter or an existing Ollama server. The first three use native voice APIs; OpenRouter/Ollama compose STT → LLM → TTS. Their `SPEECH_PROVIDER` can select OpenAI or OpenRouter, so the required speech key may differ from the LLM key. Unused provider keys stay empty; the app validates the selected combination before creating a paid Daily room.
-- **A key that is optional in the form must not be required at startup.** Until `cd4f0f5` (2026-11-18) the server validated the selected provider's key in its startup hook, so a one-click deploy that left `OPENAI_API_KEY` empty (the default provider is OpenAI) failed its healthcheck — the form had let the deployer skip it. Startup now only logs a warning; `POST /api/start` returns 503 naming the missing variable before any Daily room exists. Startup still refuses what the form makes mandatory (`ACCESS_PASSWORD`, `DAILY_API_KEY`) and an invalid `AI_PROVIDER`. General rule: fail at boot only on what the template guarantees; validate conditional inputs where they are used.
+- **A key that is optional in the form must not be required at startup.** Until `cd4f0f5` (2026-11-18) the server validated the selected provider's key in its startup hook, so a one-click deploy that left `OPENAI_API_KEY` empty (the default provider is OpenAI) failed its healthcheck — the form had let the deployer skip it. Startup now only logs a warning; `POST /api/start` returns 503 naming the missing variable before any Daily room exists. Startup still refuses what the form makes mandatory (`ACCESS_PASSWORD`, `DAILY_API_KEY`) and an invalid `AI_PROVIDER`. General rule: fail at boot only on what the template guarantees; validate conditional inputs where they are used. Re-checked on 1.17.0 (2026-12-02): a missing provider key still deploys healthy and `/api/start` answers 503 naming the key.
 - **Ollama is an endpoint, not included compute.** The server/model must already exist and be reachable from Railway. `localhost` means the Pipecat container, not the deployer's laptop. Hosted speech is still needed in that mode. Never imply that choosing Ollama makes the entire stack free or provisions a GPU/model server.
 - **Contain the session lifecycle.** One replica, one worker, one active conversation. Request microphone permission before starting a paid session; allocate a private two-participant room and short-lived browser token, wait for the bot to join, and clean up on disconnect, timeout, bot exit or startup failure. The default duration is 600 seconds, with a 30–1800-second accepted range. Room/token expiry remains a backstop after an abrupt container stop.
 - **Separate readiness from paid-provider verification.** `/health` makes no provider calls and proves neither valid credit nor working audio. Offline adapter tests cover all five modes; the README records live synthetic-browser-audio verification for the OpenAI reference route, not live verification of Gemini, Grok, OpenRouter or a real Ollama endpoint. Do not label mocked adapter construction as end-to-end voice validation.
@@ -496,7 +541,7 @@ Provider keys stay server-side; the browser receives a scoped Daily token. There
 
 ### 5.12 An explicitly saved shared design workspace behind Caddy (OpenPencil)
 
-The [OpenPencil template](https://github.com/RockinPaul/openpencil-railway-template) pins the upstream **v0.8.4 prerelease** Rust web-host image by digest. A public Caddy `gateway` authenticates the UI, assets, APIs and streams; `openpencil` stays private on port 3100. The app healthcheck is `/`; the gateway exposes a sanitized `/healthz`. There is one **1024 MB** initial volume at `/data`, no database, and no inference server/GPU provisioned by the template.
+The [OpenPencil template](https://github.com/RockinPaul/openpencil-railway-template) pins the upstream **v0.8.6 prerelease** Rust web-host image by digest. A public Caddy `gateway` authenticates the UI, assets, APIs and streams; `openpencil` stays private on port 3100. The app healthcheck is `/`; the gateway exposes a sanitized `/healthz`. There is one **1024 MB** initial volume at `/data`, no database, and no inference server/GPU provisioned by the template.
 
 - **Document the actual save operation.** The shared startup file is `/data/workspace.op`. **File → Save** persists it through the native save endpoint; **Save As** downloads an export. Unsaved edits do not survive replacement. Initialize an empty document only if it is missing, never overwrite an existing file at boot, and test an actual edited shape after save/redeploy rather than checking file presence alone.
 - **One password is not user isolation.** Users sign in as `admin` with the deployment-generated `ACCESS_PASSWORD`; everyone with it sees the same document. This is for an individual or mutually trusted group, not separate private accounts or a hosted collaboration hub. Keep the backend's control/MCP endpoints off the public internet.
@@ -505,9 +550,11 @@ The [OpenPencil template](https://github.com/RockinPaul/openpencil-railway-templ
 
 Recorded validation: **80 tests**, independent security review, real browser editing, explicit saves surviving Railway redeployment, and a fresh published-template copy. Live AI-provider calls were not part of that validation. Basic editing requires no AI key. See the [usage and save semantics](https://github.com/RockinPaul/openpencil-railway-template#save-versus-export).
 
+**Pin the image-index digest, not a platform manifest (v0.8.6, 2026-12-02).** The release notes publish the multi-arch index digest. The linux/amd64 manifest digest deploys just as well, but the weekly assessment compares index digests and would not recognise it as the release.
+
 ### 5.13 A private persistent developer home with no web server (mise)
 
-[Persistent mise Workspace](https://github.com/RockinPaul/mise-railway-template) is one SSH-only service: pinned Debian 13 slim for **Linux/amd64**, mise **2026.11.9**, Node **24.21.0**, Python **3.13.15**, uv **0.12.11**, Bash/Git/tmux/build utilities and Tini. One `/root` volume starts at **5000 MB**; one replica, sleeping off, **2 vCPU / 2 GiB** limits and daily backups. These are caps, not a price or utilization promise. There are no public domains, SSH daemon, app secrets, database or browser IDE. Managed Railway SSH was verified as UID 0 with `/root` home: trusted container owner, not host root or multi-tenant isolation.
+[Persistent mise Workspace](https://github.com/RockinPaul/mise-railway-template) is one SSH-only service: pinned Debian 13 slim for **Linux/amd64**, mise **2026.12.1**, Node **24.21.0**, Python **3.13.15**, uv **0.12.11**, Bash/Git/tmux/build utilities and Tini. One `/root` volume starts at **5000 MB**; one replica, sleeping off, **2 vCPU / 2 GiB** limits and daily backups. These are caps, not a price or utilization promise. There are no public domains, SSH daemon, app secrets, database or browser IDE. Managed Railway SSH was verified as UID 0 with `/root` home: trusted container owner, not host root or multi-tenant isolation.
 
 - **Prebuild tools at their final prefix.** Install the locked starter runtimes under `/root/.local/share/mise` during the Docker build, then copy the complete tree—including hidden backend metadata—to `/opt/workspace-seed` outside the runtime mount. Restore to the same absolute prefix; Python sysconfig and virtual environments can contain absolute paths. Generate the global lock with `mise lock --global --platform linux-x64`; its filename is `.config/mise/mise.lock`, not `config.lock`. Use conservative precompiled x86_64 Python instead of accidental CPU-specific/source builds.
 - **Seed once without running owner content.** Require a real writable `/root` mount, use image-only startup PATH, publish a missing store through a temporary sibling plus atomic rename, and write the completion marker last. Preserve existing configs/dotfiles/symlinks and installed versions. Later boots neither execute profiles/project hooks nor reinstall removed tools. Reject unsafe/conflicting initialization paths instead of recursive repair. Image-managed mise and system utilities remain outside the volume for recovery.
@@ -522,6 +569,11 @@ packages without published provenance remain allowed unless a repository is pinn
 tool/seed versions are unchanged. Eight host config/owner-variable tests, locked config loading
 and the CI trust-refusal probe passed; the earlier Railway/backup checks above were not rerun.
 DSH and tlbx received the same mise/proxy maintenance, while DSH itself remains at 0.1.7-rc.2.
+
+**2026-12-02:** mise 2026.12.1 here and in DSH and tlbx (DSH stays on 0.1.7-rc.2, whose successors
+are alphas needing Node 24). The listing was **not** republished: its 13,707-character overview
+exceeds the 10,000-character publish limit (§7), so the live listing still names mise 2026.10.24
+until the trimmed overview (PR #5) is reviewed.
 
 ### 5.14 A Spring Boot app: environment beats the packaged config, and a zero-input template (HertzBeat)
 
@@ -544,11 +596,25 @@ Verify through the product's own API and assert on bodies, not status codes: Her
 - The image is Temurin 25 (1.8.0 was 21, not the 17 upstream's guide says), its default `TZ` is Asia/Shanghai (the template sets UTC, which matters now that cyclic silences follow the server zone), and upstream's `bin/entrypoint.sh` never `exec`s java, so `docker stop` ends in SIGKILL (137) on both versions.
 - **The template had shipped 50 GB volumes since publication.** Its `serializedConfig` volume mounts carried a `mountPath` and no `sizeMB`, and a one-click copy then provisions at the plan default; `templateVolumeUpdate` to 5120 MB, confirmed in a second fresh copy. Eleven older templates had the same gap on 2026-09-28 (§7). The reference project had vanished by then (as Fabric's did), so there was no live 1.8.0 deployment to upgrade.
 
+**Open (2026-12-02): 1.9.1 has no image.** Docker Hub's newest tag is 1.9.0 and ghcr has none; only Apache's tarballs exist, so the template stays on 1.9.0. When the image appears: 1.9.1 requires the exact `admin` role for the UI and API, digest auth is off in the shipped config, and the PostgreSQL dialect variable must stay.
+
 ### 5.15 An IPv4-only server, a login page with no password, and five platform traps (Laminar)
 
 [Laminar](https://railway.com/deploy/laminar) published as five services (Next.js frontend, Rust
 app-server, ClickHouse, Quickwit, PostgreSQL) with **two required composer fields** and everything
 else wired. The interesting parts:
+
+**v0.3.5, merged 2026-12-02:** rehearsed on Railway as an in-place upgrade of a one-click v0.3.4
+copy. PostgreSQL migrations 129 → 140 and ClickHouse 83 → 89 (a new `spans_large_io` table keeps
+span payloads over 100 KiB apart from the `spans` row); workspace, project, trace and API key
+survived, the old key still ingested, a wrong key and a missing session cookie got 401. The
+frontend's 900 s `healthcheckTimeout` is still in the template definition after republishing. New
+upstream variables (`MCP_RESOURCE_URL` for MCP OAuth, `S3_DATASETS_BUCKET`, `S3_HOSTED_EVALS_BUCKET`)
+are optional. **The vendored Quickwit index copy is now redundant:** the published frontend image has
+shipped `lib/quickwit/indexes` since v0.3.1; the template's byte-identical copy stays until a deploy
+without it is shown to create the indexes. Test sign-in on a scratch copy needs
+`FORCE_EMAIL_AUTH=true` and `ALLOW_PASSWORDLESS_SIGNIN=true` set after the deploy, because
+`railway deploy -t -v` drops keys the definition does not declare (§7).
 
 **Source update, merged 2026-11-17:** frontend and app-server now use v0.3.4 together. Fresh
 five-service Linux/amd64 tests covered deliberate local-email opt-in, authenticated workspace/project/
@@ -632,7 +698,7 @@ rather than the service.
 
 Adding it back turned up two more:
 
-- **The published frontend image omits the index definitions its own startup code reads.** Its
+- **The published frontend image omitted the index definitions its own startup code reads** (up to v0.3.0; v0.3.1 fixed it upstream). Its
   Dockerfile copies two migration directories into the standalone output but not
   `lib/quickwit/indexes`, so the app logged "Quickwit indexes directory not found" and created
   nothing. The three files are vendored at the image's tag with a README saying to re-fetch on a
@@ -690,6 +756,8 @@ Re-cut as a thin repo it is 228 KB and ten files — `Dockerfile`, `entrypoint.s
   repeated wrong keys above the hunk; read the landed hunk, not only `git apply --check`.
   **Source update 2026-11-17:** v1.4.576 requires Go 1.26.10; the pinned tag/commit and toolchain
   were advanced together, and the health patch still applies. Parallel MCP search remains opt-in.
+  **2026-12-02:** v1.4.588; the patch applies unchanged at the same offsets. Its overview (9,082
+  characters) is the closest of any template to the 10,000-character publish limit.
 - **Staying current is a security argument, not housekeeping.** The v1.4.451 → v1.4.478 bump picked
   up two upstream fixes for free: `requireAPIKeyForBind` refuses a non-loopback bind with an empty
   API key, and `APIKeyMiddleware` compares SHA-256 digests in constant time. It also required Go
@@ -757,6 +825,15 @@ lightest shape here that still ships a UI, and it published with **zero composer
 - **Check whether an app's `user_id` is a tenancy boundary before implying it is.** Here it is not:
   a recall issued as one `user_id` returned memories ingested under two others, all in one store
   with `worlds: 1`. That belongs in the listing's security notes, not discovered by a deployer.
+
+**Open (2026-12-02):** *(to be completed)*
+- **v2.0.1 is on hold** (PR #1 open). MCP recall without a `project_id` returns no items, because it
+  resolves to a project named after the working directory (`app`), while ingest without a
+  `project_id` still writes outside any project. The store schema is unchanged and rollback works;
+  the template's patch `cf9186a` is now upstream (#217) and is gone from the PR.
+- **The dashboard has no login**, on the published template and on the live reference project, and
+  forwards `/v1/*` with the server key: an anonymous `POST /api/longmemory/v1/recall` returns memory
+  content. A password gate is in progress (`fix/dashboard-auth`).
 
 ### 5.18 Two authentication paths behind one gateway, for browsers and for agents (OpenKnowledge)
 
@@ -874,7 +951,9 @@ occurrence of "docker" in its README or its 3234-line installer.
   iterations. `TLBX_SETTINGS_DIR`, `--settings-dir`, `--generate-cert`, `--fingerprint` and
   stdin-based `--set-password` still work. A replacement container on the same volume retained
   files, password access and certificate fingerprint. Browser UI, paid providers and Railway were
-  not exercised in this upgrade check.
+  not exercised in this upgrade check. **v11.6.0 (2026-12-02, mise 2026.12.1):** a real password
+  login was tested on a Railway scratch copy this time — right password 200, wrong 401, terminal
+  WebSocket 101, a cross-origin WebSocket 403.
 - **Generate the password instead of asking for it.** `${{secret(48)}}` made this a zero-input
   template *and* removed its worst failure mode: a required password field on a service that is a
   shell invites someone to type something short. The one-click copy proved it, refusing the
@@ -891,6 +970,10 @@ because they are the checklist that predicts an easy template.
 **Source update 2026-11-17:** 0.45.0 adds SQLite tables/backfill through upstream migrations.
 The migration source was reviewed, but no existing-database upgrade was rehearsed. Preserve the
 database before upgrading an actual deployment; a source/registry check does not establish migration safety.
+**2026-12-02 (0.50.2):** seven more forward-only migrations ran on an existing database in the scratch
+upgrade. It also passed its healthcheck with **no `PORT` variable**: the wrapper bakes
+`CODEG_PORT=8080` and `EXPOSE 8080`, and that is the port the probe found. Compare §5.25, where an
+app on 3001 failed until `PORT` was declared (§7).
 
 - **Upstream published multi-arch images with version tags**, so the original template was `FROM
   xintaofei/codeg:0.30.7` and nothing else. No source build, no release-tarball unpacking, no
@@ -923,6 +1006,9 @@ database before upgrading an actual deployment; a source/registry check does not
 ---
 
 ### 5.21 A desktop application run headless, and a volume that mounted but went unused (Orca)
+
+**Update 2026-12-02: 1.4.287** ([PR #2](https://github.com/RockinPaul/orca_railway_template/pull/2)).
+The rollout and rehearsal notes below describe the 1.4.261 upgrade.
 
 **Merged upgrade: 1.4.261.** [PR #1](https://github.com/RockinPaul/orca_railway_template/pull/1)
 merged reviewed head `3b70df60b51ad3d15bec81e4fd03c43848f30e66` as
@@ -1224,14 +1310,22 @@ publishes it as a PyPI package (`mirage-ai`), documents a shared-daemon `token` 
 leaves `/v1/health` open for probes. That passes the screening heuristic's third clause; it is
 also the first candidate in this guide that is a *backend agents call* rather than a workstation.
 One service, zero required fields. The original deployment findings below are retained with
-the changed 0.0.8 contracts and fresh Linux/amd64 checks from 2026-11-17.
+the changed 0.0.8 contracts and fresh Linux/amd64 checks from 2026-11-17, updated for the
+client-breaking 0.1.0 (2026-12-02).
 
-- **Use the matching client and mount schema.** Install `mirage-ai==0.0.8`; a YAML mount is
-  `/: {vfs: ram, mode: exec}`, not `resource: ram`. Use `mirage shell -w demo -c 'echo hi'`
-  or `POST /v1/workspaces/demo/shell` with `{"command":"echo hi"}`. The old execute/jobs APIs
-  and workspace commit/checkout examples no longer apply. Background work uses `command &`,
-  `jobs`, `wait` and `kill` inside a session. CLI file operations, Python, QuickJS and background
-  execution all passed with credentials on a fresh root-owned volume with `lost+found`.
+- **Use the matching client and mount schema.** Install `mirage-ai==0.1.0`; 0.1.0 is breaking for
+  clients. `mirage config` is gone: point the CLI at the service with `MIRAGE_DAEMON_URL` and
+  `MIRAGE_TOKEN`, or `mirage login https://YOUR-DOMAIN --token -`. A YAML mount is
+  `/: {vfs: ram, mode: exec}`, not `resource: ram`, and `python3`/`node` run only on a machine the
+  workspace declares — `machines: {py: {provider: in_process, runtime: monty}, js: {provider:
+  in_process, runtime: quickjs}}` — otherwise they answer `command not found` (exit 127). Use
+  `mirage shell -w demo -c 'echo hi'` or `POST /v1/workspaces/demo/shell` with
+  `{"command":"echo hi"}`. `vfs`, `session` and `tools` moved under `mirage workspace`,
+  `/v1/ready` and `/v1/shutdown` under `/v1/daemon/`, and lists answer `{"items": [...]}`. The old
+  execute/jobs APIs and workspace commit/checkout examples no longer apply. Background work uses
+  `command &`, `jobs`, `wait` and `kill` inside a session. On 0.0.8, CLI file operations, Python,
+  QuickJS and background execution all passed with credentials on a fresh root-owned volume with
+  `lost+found`; on 0.1.0, `python3` and `node -e` passed with a `machines:` block.
 
 - **Railway's health probe sends `Host: healthcheck.railway.app`.** The daemon validates `Host`
   *before* authentication, health check included, and an explicit `MIRAGE_ALLOWED_HOSTS` list
@@ -1247,7 +1341,7 @@ the changed 0.0.8 contracts and fresh Linux/amd64 checks from 2026-11-17.
   private network (§5.17). Fix, measured three ways: uvicorn on `127.0.0.1:7000`, `socat
   TCP6-LISTEN:8080,ipv6only=0,fork,reuseaddr TCP4:127.0.0.1:7000` in front — v4 200, v6 200, and
   because socat relays TCP the `Host` header reaches the daemon untouched, so the allowlist still
-  answered 400 to a foreign host through the relay. Laminar's pattern (§5.15), now with the reason
+  answered 400 (403 since 0.1.0) to a foreign host through the relay. Laminar's pattern (§5.15), now with the reason
   it is needed for Python servers specifically.
 - **The daemon exits when idle, and that cannot be turned off.** `MIRAGE_IDLE_GRACE_SECONDS`
   defaults to 30: when the last workspace is removed the registry arms a timer and the app
@@ -1255,18 +1349,21 @@ the changed 0.0.8 contracts and fresh Linux/amd64 checks from 2026-11-17.
   "never". The template bakes ten years (`315360000`; asyncio accepted it and a delete left the
   daemon serving) and sets `restartPolicyType: ALWAYS` so even that eventual exit is a restart,
   not an outage. **Read a daemon's idle/exit semantics before hosting it as a service.**
-- **Session persistence is not RAM-file persistence.** In 0.0.8 the daemon supplies a disk store
-  at `MIRAGE_HOME/state` unless the config supplies its own. Close/recreate and container replacement
-  on the same volume restored session directory and exported variables; RAM files were absent.
-  The live registry still starts empty: recreate with the same id/config. `workspace close` keeps
-  session state; `workspace delete` removes it. Download `mirage workspace snapshot demo demo.tar`
+- **Session persistence is not RAM-file persistence.** The daemon keeps session state — and, since
+  0.1.0, workspace configs — in a disk store at `MIRAGE_HOME/state` unless the config supplies its
+  own. After a restart or redeploy 0.1.0 lists workspaces as `stopped`, and `mirage workspace start
+  ID` brings one back with its session directory and exported variables; RAM files are absent.
+  Workspaces created under 0.0.8 are not listed after the upgrade (0.0.8 kept no configs): recreate
+  them once with the same id/config. `workspace close` keeps session state; `workspace delete`
+  removes it. Download `mirage workspace snapshot demo demo.tar`
   before stopping, then `mirage workspace load demo.tar --id restored` to recover RAM files
   (tested). This template has no S3 snapshot store for `--key`. The older 0.0.6 commit/checkout
   recovery measurement does not describe the current API.
 - **Script runtimes need an `exec`-mode mount, and JavaScript needs a module the package does not
   ship.** On a `mode: write` mount `python -c` and `node -e` both fail with `root mount '/' is not
-  in EXEC mode` (exit 126). In 0.0.8 the default runtime list is `monty`, `quickjs`, `workspace`;
-  Python runs in Monty's pooled worker subprocesses. `node` fails with
+  in EXEC mode` (exit 126). In 0.0.8 the default runtime list was `monty`, `quickjs`, `workspace`,
+  with Python in Monty's pooled worker subprocesses; in 0.1.0 runtimes belong to the workspace's
+  declared machines and Monty runs inside the daemon's process. `node` fails with
   `the quickjs runtime needs a qjs-wasi.wasm module` until the quickjs-ng WASI build is present and
   `MIRAGE_QUICKJS_HOME` points at its directory. The image pins `qjs-wasi.wasm` v0.18.0 by digest
   under `/opt/quickjs` — `node -e "console.log(6*7)"` → `42`. **Test each advertised runtime, not
@@ -1275,11 +1372,12 @@ the changed 0.0.8 contracts and fresh Linux/amd64 checks from 2026-11-17.
   deployer can never read, and an empty token in `token` mode would be an open remote shell over
   mounted resources on a public URL. The entrypoint refuses to start on an empty or <16-char
   `MIRAGE_AUTH_TOKEN`; the template supplies `${{secret(48)}}`. Verified: 401 without or with a
-  wrong bearer, 200 with the right one, 400 for a foreign Host, `/v1/health` 200 unauthenticated.
+  wrong bearer, 200 with the right one, 400 (403 since 0.1.0) for a foreign Host, `/v1/health` 200
+  unauthenticated.
 - **Not wrapped: the FUSE sandbox.** Upstream's only Dockerfile is a FUSE host needing `SYS_ADMIN`
   and `/dev/fuse`, which Railway does not grant; the daemon does not need it (the shell is
   virtual — no `uname`, no `/etc/passwd`, but `curl` and `git` are Mirage's own commands over the
-  VFS). Version 0.0.8 also serves HTTP MCP at `/v1/workspaces/ID/mcp` with the same bearer token;
+  VFS). Since 0.0.8 the daemon also serves HTTP MCP at `/v1/workspaces/ID/mcp` with the same bearer token;
   a reviewer verified anonymous initialize 401, authenticated initialize 200, initialized 202 and
   tools/list 200 with a tools result. `mirage mcp -w ID` remains a local stdio bridge. Shared-token
   requests have no account identity or user isolation; JWT ownership rules do not apply to them.
@@ -1438,13 +1536,24 @@ was caught, which is worth doing deliberately — a read-only probe would have r
 to offer it as a second lock. It is applied as `app.use('/api', validateApiKey)` — *every* `/api`
 request needs an `x-api-key` header, including the ones the web UI itself makes, so setting it
 makes the product unusable. The template documents it as "do not set". **Check where a middleware
-is mounted before advertising the variable that turns it on.**
+is mounted before advertising the variable that turns it on.** Since 1.7.1 `API_KEY` is checked by
+HolyClaude's own gateway instead of CloudCLI; the advice is unchanged.
 
 **A useful accident: the JWT secret rides the same volume.** CloudCLI auto-generates its signing
 secret into the database when `JWT_SECRET` is unset. With the database on the volume this needs no
 variable and gives a property worth advertising — a session issued before a redeploy still
 authenticates after it, measured with a token captured from the first container and replayed
-against a replacement.
+against a replacement. *(Measured on 1.6.x; 1.7.1 replaced these tokens, see below.)*
+
+**1.7.1 (2026-12-02): a gateway in front of CloudCLI, and a password that can be changed.**
+`cloudcli` now starts the official CloudCLI on a loopback-only port (3002) and a HolyClaude gateway
+on `PORT`. The gateway owns sign-in: opaque session tokens stored hashed in the account database for
+seven days, a session list with revocation, and a password change for a signed-in user (current
+password required; every session is signed out). The upgrade therefore signs everyone out once —
+a 1.6.8 token got 401 at the new gateway. The entrypoint's loopback account claim and the template's
+copy of upstream's s6 service script carried over unchanged. The entrypoint leaves an existing
+account alone, so once someone changes the password in the app, `CLOUDCLI_PASSWORD` is no longer the
+password.
 
 **Upstream's Compose hardening was not needed, and checking that mattered.** The quick-start Compose
 file asks for `cap_add: [SYS_ADMIN, SYS_PTRACE]`, `security_opt: [seccomp=unconfined]` and
@@ -1502,7 +1611,7 @@ Other notes. Upstream's image ends as `root` on purpose and drops to `claude` it
 volume. Exported variables reach the s6 services because their run scripts use
 `#!/command/with-contenv`, which reads the environment s6-overlay snapshots from `/init`. The port
 is fixed at 3001 (`cloudcli --port 3001` is literal in the service script), so the domain is created
-with `targetPort: 3001`. And the size is real: ~13 GB unpacked is fine on Hobby and Pro but exceeds
+with `targetPort: 3001`; since 1.7.1 the gateway listens there and CloudCLI moves to loopback 3002. And the size is real: ~13 GB unpacked is fine on Hobby and Pro but exceeds
 the **4 GB image limit on Free and Trial**, which belongs in the listing rather than in a support
 thread.
 
@@ -1726,6 +1835,12 @@ argument — there is no `--query` flag — and the CLI's stored credential move
 Second, and worse, is §7's new entry: the marketplace readme renderer **silently strips
 `<https://…>` autolinks**.
 
+**0.2.20 (2026-12-02).** The first start of 0.2.19 or later moves every Project to
+`/data/projects/<project_id>/` once and leaves a link at the old place; going back to 0.2.18 does not
+undo it, and a Project named `projects` keeps the server from starting. Upgraded in place on a
+scratch copy: data, install id and sign-in survived. The wrapper did not change — upstream's
+entrypoint is byte-identical to 0.2.18's.
+
 ### 5.29 An instance that belongs to whoever arrives first, and the race made into a test (Scrumboy)
 
 [Scrumboy](https://github.com/markrai/scrumboy) (AGPL-3.0, ~434 stars, releases several times a
@@ -1771,7 +1886,8 @@ actually tried to steal the account. So this build ran the attack deliberately: 
 `/api/auth/bootstrap` at the published port, from the instant the container started, 400 times. It
 saw **82 connection-refused and 318 `409`, and not one 201**. That is the difference between
 believing a design is race-free and knowing it. **When a template closes a race, make the race part
-of the rehearsal.**
+of the rehearsal.** Re-run on Railway for 3.45.0 (2026-12-02): 680 bootstrap attempts answered `409`
+and none 201. Stock 3.45.0 is still open before bootstrap, so the claim step stays.
 
 Smaller findings. The encryption key that protects TOTP secrets, password-reset material and
 encrypted calendar URLs must be **base64 of exactly 32 bytes**, which `${{secret(N)}}` cannot
@@ -1848,7 +1964,8 @@ failure looked like a bind-address problem until the containers were run one at 
 probe fails, re-run it in isolation before believing what it seems to say about the thing you were
 testing.** All three of `0.0.0.0:PORT`, `:PORT` and `[::]:PORT` produce the *same* single dual-stack
 socket, so the bind form is a non-issue here; `0.0.0.0` is used because it is upstream's documented
-form. A clean SIGTERM exits 0, so `ALWAYS`.
+form. A clean SIGTERM exits 0, so `ALWAYS`. A 0.76.2 client still scans against a 0.77.0 server
+(checked 2026-12-02), so a server bump does not force every CI job's client to move with it.
 
 ### 5.31 The relay was the danger, not the bind (QwenPaw)
 
@@ -1991,7 +2108,9 @@ produce a different image next month. The answer is a hash-pinned lockfile: `uv 
 requirements.in --generate-hashes` originally produced 149 packages (September 2026). The
 2026-11-17 source update to reme-ai 0.4.2.2 regenerated a 142-package hashed lock; reme-studio
 stays at 0.1.1. Installation with `--require-hashes`, `uv pip check` and both imports passed;
-full job/MCP/Studio and existing-workspace flows were not rerun. The image installs with
+full job/MCP/Studio and existing-workspace flows were not rerun. The 2026-12-02 bump to 0.4.2.3 added
+only `mss` to the lock; the live reference was upgraded after a volume backup and reports 0.4.2.3
+over MCP. The image installs with
 `pip --require-hashes`, which refuses anything whose artefact does not match. Generate the lock **on
 the deploy architecture** — `docker run --platform linux/amd64` — for the same reason §5.31 exists.
 **Generalises: when the upstream artefact is a resolution rather than a build, the lockfile is the
@@ -2186,7 +2305,7 @@ provisioned normally.
 [Marmot](https://github.com/marmotdata/marmot) (MIT) is a data catalog: it indexes the tables, topics,
 queues and APIs you already run and makes them searchable by a team in a web UI and by agents over
 MCP. Upstream publishes multi-arch images of a static Go binary with the frontend embedded, running
-as a non-root user on Alpine, so the template is a thin `FROM ghcr.io/marmotdata/marmot:0.13.0` plus
+as a non-root user on Alpine, so the template is a thin `FROM ghcr.io/marmotdata/marmot:0.14.0` plus
 `su-exec`, curl and jq. BusyBox's `setpriv` is a capabilities-only stub with no `--reuid`, so the usual Alpine
 tool for dropping privileges has to be installed.
 
@@ -2198,6 +2317,15 @@ security updates stay enabled, so plugin versions may change between Marmot imag
 Query permissions replace `assets:preview`; review custom roles/API clients. No historical-data
 migration, external connector, browser/SSO or live Railway test is claimed for 0.13.0. Dated 0.10/0.11
 measurements below remain historical evidence.
+
+**0.14.0, merged 2026-12-02.** Changing your own password now needs `current_password`
+(`POST /api/v1/users/update-password`) unless a forced change is pending — and the seeded
+`admin:admin` carries one from migration 000002, so the loopback bootstrap still replaces it without
+the old password. A password an admin sets for someone else forces a change at their next sign-in.
+Migrations 000084–000085 (OpenLineage) run on the first start; the core set is still 71 plugins,
+1.77 GB, 37 % of the 5 GiB volume. **The process exits 143 on SIGTERM**, not 0; `ALWAYS` restarts it
+either way. In the one-click copy the volume's `currentSizeMB` read 0 while `df` inside the
+container showed 1.7 GB used — measure disk with `railway ssh -- df` (§7).
 
 **The reason the template exists.** Marmot's built-in account is `admin:admin`, and upstream's Docker
 guide simply tells you to change it after first login. On a public Railway domain the gap between
@@ -2358,7 +2486,7 @@ Build / verification discipline
 - **A dangerous default is not always a missing gate.** PenguinHarness authenticates every route; what made it wrong for a public URL was delivering the admin credential as a claim link in the container log — a channel a hosted deployment effectively does not have (§5.28).
 - **An app that generates its own `.env` may load it with `Overload`** — the file then silently beats every Railway variable for the keys it contains (Yao). Measure which side wins before documenting variables; patch the file from the entrypoint when the file wins (§5.24).
 - **A constant first-boot admin password is the template's problem.** Rotate it from a generated secret before the server accepts connections, and prove it at the hash layer when the login is captcha-gated (§5.24).
-- **Railway's health probe sends `Host: healthcheck.railway.app`.** An app with a Host allowlist (Mirage, DSH-style trust fences) must include it or every deployment fails its health check with 400s in an otherwise healthy log (§5.23).
+- **Railway's health probe sends `Host: healthcheck.railway.app`.** An app with a Host allowlist (Mirage, DSH-style trust fences) must include it or every deployment fails its health check with 400s in an otherwise healthy log (§5.23). An app that gains such a fence in an update can break a working template: EverOS 1.8.0 answered 403 to the probe and the domain alike, fixed by having the in-container proxy send the loopback address (`header_up Host {upstream_hostport}`) (§5.9).
 - **Python servers cannot bind dual-stack under asyncio** (`IPV6_V6ONLY` is forced on `::`; `0.0.0.0` is invisible on the private network). Bind loopback and put `socat TCP6-LISTEN:PORT,ipv6only=0,fork,reuseaddr TCP4:127.0.0.1:INNER` in front; `Host` survives the relay (§5.23).
 - **Read a daemon's idle/exit semantics before hosting it.** Mirage SIGTERMs itself 30 s after its last workspace by default and `0` means exit-now; bake a huge grace and `restartPolicyType: ALWAYS` (§5.23).
 - **Never pipe a build into `tail`** (`docker build … | tail -4 && echo OK`): the pipeline's status is `tail`'s, so a failed build prints OK. Redirect to a log and test the build command's own exit status (§5.22).
@@ -2374,11 +2502,17 @@ Build / verification discipline
   upstream compose diff on every bump, including the services the bump does not touch (2026-11-02).
 - **A release tag is not a published image.** Observal v1.16.0 had a GitHub release and no
   `observal-api`/`observal-web` tags on ghcr. Check `docker manifest inspect` for every target tag
-  before editing a pin.
+  before editing a pin. **And a missing image may have moved rather than never been built:** Observal
+  had moved its repository to `AgenticResourceRegistry/AgenticResourceRegistry` and its images to
+  `ghcr.io/agenticresourceregistry/observal-*` from 1.16.0 (found 2026-12-02). Before calling a
+  release image-less, read the image name in its release workflow and compose file at that tag.
 - **Upstream migration growth can outgrow the healthcheck window.** Laminar v0.3.2's frontend
   applies ClickHouse migrations before it serves; a fresh deploy took 5 min 23 s and the 300 s
   default failed six seconds before the server was ready. Fixed with `deploy.healthcheckTimeout:
   900` through a change set and re-verified on a fresh copy. Time the first boot on every minor bump.
+- **A new domain can answer Railway's own 404 "Application not found" for about 30–60 s after the
+  first healthcheck pass** (2026-12-02). A probe right after `Healthcheck succeeded!` can read as a
+  broken routing setup; retry for a minute before debugging.
 - **API clients that pass a browser can still be refused by an app's CSRF header.** Scrumboy
   answers 403 to any `/api/*` write without `X-Scrumboy: 1`; a sign-in test that omits it reports a
   broken login that is not.
@@ -2427,7 +2561,7 @@ Variables / templates
 - Build a repo service from a subdirectory with `serviceInstanceUpdate(input:{rootDirectory:"<svc>"})` (preserved in the template) instead of a `RAILWAY_DOCKERFILE_PATH` variable (nulled into a required composer field).
 - Finalize a template name through `metadata.name` in a template change set or the dashboard before publication. Renaming the reference project and regenerating was an older workaround, not a requirement. Publish slugs the name into the code.
 - Template code = name slug; rename before publishing; publish description ≤ 75 chars; `--image` must be a URL.
-- `railway deploy -t` prompts for missing defaults and fails without a TTY, even for OPTIONAL fields (`-v svc.KEY=val`).
+- `railway deploy -t` prompts for missing defaults and fails without a TTY, even for OPTIONAL fields (`-v svc.KEY=val`). `-v` only fills keys the template declares: a key the definition does not have is dropped without a word (Laminar's `FORCE_EMAIL_AUTH` for a test sign-in, 2026-12-02). Set such keys afterwards with `variableCollectionUpsert` and read them back.
 - `serviceInstanceUpdate` and `serviceDomainUpdate` return a **Boolean**, not an object — a `{ id }` selection set fails to parse. `serviceDomainUpdate` needs the whole input (`serviceDomainId`, `serviceId`, `environmentId`, `domain`, `targetPort`), not just the changed field.
 - Deep-nested `railway api` GraphQL is easy to mis-brace on the shell; write the query to a file and check `{` vs `}` counts before sending.
 - GitHub user-attachment banners are not stable image URLs (403 for curl, expiring signed redirect); commit a copy to the template repo and use its raw URL.
@@ -2443,12 +2577,13 @@ Variables / templates
 - Template **name** editing lives only on `backboard.railway.com/graphql/internal` (`templateChangeSetStage`/`Apply`); `/graphql/v2` does not know `TemplatePatch`.
 - That internal endpoint **403s a bare scripting user-agent**. `templateChangeSetStage` needs `Origin: https://railway.com`, a `Referer` and a browser `User-Agent`, or it returns HTTP 403 — which reads as an auth failure and is not.
 - `templateVolumeUpdate(templateId, serviceId, volumeId, sizeMB)` returns `Template!`, so it needs a selection set, the same trap as `templatePublish`. The template's volume id lives in the template's own id namespace, not the project's.
+- **An image service's image is changed with a change set on `config.services[<templateServiceId>].source.image`.** Every change set ever made is readable with its patch: `templateChangeSets(includeInactive: true) { edges { node { patch status createdAt } } }`. Use it to tell "never staged" from "applied and read back null": WeKnora's docs said ParadeDB v0.25.11 from 2026-10-16 while the definition kept deploying v0.22.2, because that change set had never been staged. Fixed 2026-12-02 (`v0.25.11-pg17`, verified on a fresh copy: pg_search 0.25.11, BM25 index, app 0.9.1); copies deployed before then keep v0.22.2.
 - **Read `serializedConfig` at the right depth.** Healthcheck is `services[id].deploy.healthcheckPath` and the public domain is `services[id].networking.serviceDomains`; a flat read of `services[id].healthcheckPath` returns null for a perfectly good template and looks like generation dropped them.
-- Daily volume backups: `volumeInstanceBackupScheduleUpdate(volumeInstanceId, kinds:[DAILY])`. The enum is **`VolumeInstanceBackupScheduleKind`** (DAILY/WEEKLY/MONTHLY), it takes the **volumeInstanceId** not the volumeId, `VolumeInstanceUpdateInput` carries no backup field, and nothing on `VolumeInstance` reads the schedule back.
+- Daily volume backups: `volumeInstanceBackupScheduleUpdate(volumeInstanceId, kinds:[DAILY])`. The enum is **`VolumeInstanceBackupScheduleKind`** (DAILY/WEEKLY/MONTHLY), it takes the **volumeInstanceId** not the volumeId, `VolumeInstanceUpdateInput` carries no backup field, and nothing on `VolumeInstance` reads the schedule back. An on-demand backup before a risky update is `volumeInstanceBackupCreate(volumeInstanceId, name)`, which returns a workflowId; confirm it with `volumeInstanceBackupList(volumeInstanceId) { id name createdAt referencedMB }` (used before the live OpenKnowledge and ReMe upgrades, 2026-12-02).
 - `builder: "DOCKERFILE"` is **not** a valid `ServiceInstanceUpdateInput` value and returns "Problem processing request". Omit it; railway.json declares the builder and Railway detects the Dockerfile. Isolate one field at a time when a whole input is rejected.
 - A reference volume provisions at the **plan default** (50 GB observed on Pro). Always set the template's size with `templateVolumeUpdate`.
 - **Audit it from the definition: a `serializedConfig.services[id].volumeMounts[id]` with a `mountPath` and no `sizeMB` means every one-click copy gets the plan default.** HertzBeat shipped 50 GB volumes that way for three weeks; on 2026-09-28 eleven older templates still had at least one unsized mount (cognee, multica, longmemory, fabric, projectmem, gortex, observal, weknora, everos, notesnook, laminar) — 20 mounts, all sized that day: Redis, and Postgres beside a ClickHouse that holds the bulk data (Observal, Laminar), at 1024 MB, everything else at 5120 MB. `templateVolumeUpdate` then shows up as `sizeMB` on the same mount, and a fresh `railway deploy -t projectmem` provisioned exactly 5120. Copies deployed before the fix keep their 50 GB — volumes never shrink.
-- **An upstream bump can outgrow a template volume, and a full disk does not fail a healthcheck.** Marmot 0.11.0's plugin set doubled to 1.5 GB against a 1024 MB volume; the log said "no space left on device" and `/readyz` still went green. Resize the template volume *before* pushing a bump like that, and read `currentSizeMB` against `sizeMB` in the one-click copy.
+- **An upstream bump can outgrow a template volume, and a full disk does not fail a healthcheck.** Marmot 0.11.0's plugin set doubled to 1.5 GB against a 1024 MB volume; the log said "no space left on device" and `/readyz` still went green. Resize the template volume *before* pushing a bump like that, and read `currentSizeMB` against `sizeMB` in the one-click copy — but do not trust a 0: Marmot's copy read `currentSizeMB: 0` while `df` inside the container showed 1.7 GB used (2026-12-02). Measure with `railway ssh -- df`.
 - **That 50 GB is a ceiling, not a bill.** `sizeMB` is the cap; `currentSizeMB` is real consumption, and the billed metric is `DISK_USAGE_GB` — so an over-large allocation costs nothing by itself.
 - **Volumes grow, they never shrink.** Railway supports **live resize with zero downtime** on paid plans, self-serve up to 1 TB on Pro: the storage expands under a running service and the filesystem extends itself (a volume at 100% capacity gets an offline resize instead, for integrity checks). **Down-sizing is not supported.** So pick template volume sizes *small*: a deployer who needs more drags a slider, while one who is over-provisioned can never claw it back. There is no resize field in the public API (`VolumeUpdateInput` carries only `name`) — it is a dashboard action; `templateVolumeUpdate` only sets what a fresh deploy provisions.
 - **`gosu`/`su` reset `HOME` from `/etc/passwd`, which can silently void a volume.** `ENV HOME=/data/home` + `exec gosu app ...` gives the process the *passwd* home instead, so state lands in the image layer and every redeploy discards it. Set the home in `useradd -d`, not only in ENV. **A local `docker restart` hides this** — it keeps the container filesystem, so only a fresh container (a real redeploy) exposes it.
@@ -2464,7 +2599,7 @@ Repos / CLI
 - `railway add -r` "You do not have access" → `serviceConnect`; new repos may be "Not Authorized" for ~40 min.
 - `railway variables/logs/ssh` need the linked directory.
 - `railway api --raw-var k=v` always sends a **string**. An input object (`ServiceConnectInput`, `VariableCollectionUpsertInput`) sent that way fails with `Expected type "…Input" to be an object`; pass the whole set with `--variables '{"id":"…","input":{…}}'`.
-- **Test an update PR exactly as deployers will get it, before merging.** `railway deploy -t <code>` into a scratch project, then `serviceConnect(id, input:{repo, branch:"<pr-branch>"})` on the copy's service: it rebuilds the PR head with the template's own variables, healthcheck and volume. Wait for `meta.commitHash` to equal the PR head, then verify; after merging, confirm the merge commit's tree equals the tested one (`git diff --stat <pr-head> <merge>` empty). Used for Pipecat 1.16.0 (2026-11-18).
+- **Test an update PR exactly as deployers will get it, before merging.** `railway deploy -t <code>` into a scratch project, then `serviceConnect(id, input:{repo, branch:"<pr-branch>"})` on the copy's service: it rebuilds the PR head with the template's own variables, healthcheck and volume. Wait for `meta.commitHash` to equal the PR head, then verify; after merging, confirm the merge commit's tree equals the tested one (`git diff --stat <pr-head> <merge>` empty). Used for Pipecat 1.16.0 (2026-11-18). **Timing decides which path you test** (2026-12-02): calling `serviceConnect` straight after `railway deploy -t` gets main's first deployment REMOVED before it runs, so the PR head is the first boot — a fresh-install test. Waiting for main's deployments to reach SUCCESS (and seeding some data) first tests the upgrade path existing deployers take. Choose on purpose; for stacks with migrations do the second.
 - A workspace may create **one project per 30 seconds**. A second `railway init` inside that window fails with no link, so a chained `railway deploy -t` would act on whatever a parent directory is linked to. Space scratch creation and assert the linked name every time.
 - Without watch filters, every push rebuilds connected services. The template cannot carry watch patterns and deployers' copies do not read `railway.json`; set them on the reference project's service instances so README edits do not restart its workloads.
 - Watch patterns cannot be carried by the template: a `deploy.watchPatterns` change-set applies and reads back null, but `deploy.healthcheckPath` through the same change-set **does** stick — a silent no-op is per-field, so read back after every patch. They only matter for a project that auto-deploys on push (a reference project); set them on its service instance. `railway.json` `build.watchPatterns` (repo-root relative, `["ok/**"]` for a service rooted at `/ok`) works only for legacy services and only until 2026-12-01; deployers' copies never read it. Prove it with a docs-only push — the reference project's deployments should report `SKIPPED`.
@@ -2475,7 +2610,7 @@ Repos / CLI
 - **When an upstream's first run is "open the page and create an account", the template must create it first — before the public listener exists.** Single-user apps hand ownership to whoever reaches the URL first. A background job that registers while the real server starts is not enough: Railway's healthcheck passes the moment the server listens, which is the moment the edge starts routing, and on Railway that job did not survive the `exec /init` handoff to s6-overlay at all. Start a loopback-only instance during the entrypoint, register against it, stop it, then start the real one — and fail closed if that does not work. Pipe the body into `curl --data-binary @-` so the password never enters the process table.
 - **An app that validates its own state directory dictates the mount point.** HolyClaude refuses to start when `~/.claude` is a symlink, so the volume mounts *there* and the workspace symlinks into it — the reverse of the usual `/data` layout. Read the upstream preflight before choosing where the volume goes.
 - **`railway templates publish` now requires a fixed readme skeleton.** Missing `# Deploy and Host`, `## About Hosting`, `## Why Deploy`, `## Common Use Cases`, `## Dependencies for` or `### Deployment Dependencies` fails the publish with the list of missing headings. Free-form overviews that published fine earlier will be refused on their next publish.
-- **The healthcheck probes the port in the `PORT` service variable — not the domain's target port, and not the image's `ENV PORT`.** A Dockerfile `ENV PORT=3001` is invisible to Railway's control plane. Without a `PORT` variable the probe finds nothing and the deploy fails with "service unavailable" on every attempt while the app is listening correctly. Declare `PORT`, and make sure the server actually honours it.
+- **The healthcheck probes the port in the `PORT` service variable — not the domain's target port, and not the image's `ENV PORT`.** A Dockerfile `ENV PORT=3001` is invisible to Railway's control plane. Without a `PORT` variable the probe finds nothing and the deploy fails with "service unavailable" on every attempt while the app is listening correctly. Declare `PORT`, and make sure the server actually honours it. The failure needs an app off the probe's default: codeg, baked to listen on 8080 (`EXPOSE 8080`), passed its healthcheck with no `PORT` variable at all, while HolyClaude on 3001 failed (§5.20, §5.25).
 - **`pip` cannot install every Python project.** Octop's dependency graph exceeds pip's backtracking resolver — `ResolutionTooDeep: 200000` after ~9 minutes — while `uv` resolves it in seconds. When an upstream Dockerfile uses `uv sync --frozen`, treat that as a statement that pip will not work, not a style choice.
 - **A `scratch` or distroless upstream image is still usable — copy the binary out, do not inherit the image.** With no shell there is nowhere to validate credentials or prepare the volume before the server starts. `COPY --from=<upstream> /bin/app /usr/local/bin/app` onto a small base keeps upstream's artefact and gains an entrypoint.
 - **Check what the process does on SIGTERM before choosing a restart policy.** A clean shutdown exits `0`, and `ON_FAILURE` does not restart a zero exit — a server that should never end on its own wants `ALWAYS`. Kill it in rehearsal and read the exit code rather than assuming.
@@ -2488,10 +2623,19 @@ Repos / CLI
 - **Several `railway init` calls at once fail intermittently with empty output** (no JSON, no
   error), while the same command alone succeeds. Stagger them by 30-45 s and retry; check for a
   half-created project before retrying, since none was left behind in practice.
+- **`railway deploy -t` can exit 0 and leave a half-built project.** Observal's first scratch copy
+  (2026-12-02) had Postgres with no deployment, Redis and ClickHouse with no service instance at all,
+  no domains, and nothing deployed after ten minutes; a second copy deployed normally. Assert that
+  deployments appear within about two minutes; if not, delete the project and deploy again.
+- **`railway up` from a subdirectory of a linked directory uploads the link root, not the current
+  directory.** Railpack then analysed `./ └── stub/` and failed; a path argument answered "prefix not
+  found". Put the files to upload at the link root (or link a directory of their own).
 - **`railway templates publish` refuses an overview over 10,000 characters**, while a
   `metadata.readme` change set accepts it (the mise workspace's 13.7k overview). A listing updated
   only through the CLI can silently stay behind the repo: that one still named mise 2026.9.3 after
-  two bumps.
+  two bumps. The error is `readme: Must be 10000 or fewer characters long`. On 2026-12-02 only the mise
+  overview (13,707) was over; Fabric's (9,082) is the next closest. Count characters before a
+  republish (`wc -m TEMPLATE_OVERVIEW.md`).
 
 Docs
 - Copy nothing from upstream READMEs without checking the CLI: flags drift (`--patch` vs `patch`).
@@ -2499,14 +2643,24 @@ Docs
 - A model adapter, healthy app or valid template does not prove live provider credit/audio/AI generation. Record what was actually exercised and which provider paths remain unverified.
 - Distinguish Save from export, file persistence from process persistence, and local CLI commands from remote shell commands. Link the included software and explain first use rather than supplying only an architecture summary.
 - A saved published overview may be hidden by a cached public page. Compare public API readback and a cache-busted page before treating it as a failed metadata update.
+- **Deleted projects' domains get reassigned.** After the 2026-12-02 pruning, old reference domains (`projectmem-production`, `everos-production.up.railway.app`) answered for other projects. Notes and docs that point at them now point at strangers' or scratch services; remove or mark such links when a project is deleted.
+- **Record a template-definition change as evidence, not intent.** WeKnora's docs claimed a ParadeDB image change that had never been applied (§7, Variables / templates). After any change set, write the change-set id and the read-back value into the CHANGELOG.
 
 ---
 
 ## 8. Case files
 
-Source versions below are current as of the 2026-11-17 merges. Image sizes, boot timings and
+Source versions below are current as of the 2026-12-02 merges. Image sizes, boot timings and
 original Railway verification claims remain dated historical measurements unless explicitly
 retested in the component notes; updating a source pin does not republish the marketplace listing.
+
+Multica v0.14.0 (2026-12-02) applies forward-only migrations 661–762 and was rehearsed in place on
+Railway from a populated v0.10.0 copy: the pre-upgrade session token, the old issue and a fresh
+sign-in code all worked, `/readyz` reported db and migrations ok. v0.14.0 hardens sign-in (hashed
+codes with lockout, loopback-only CLI callbacks), adds a guest role whose rollback upstream restricts,
+and ships an optional `collab` service for live co-editing that the template does not deploy
+(`COLLAB_SECRET` stays unset). The template has 12 active projects, so its CHANGELOG carries the
+upgrade steps; the v0.10.0 entry was missing and was added the same day.
 
 Multica's v0.10.0 backend applies forward-only migrations 595–660; preserve/restore the database
 when planning an actual upgrade or rollback. Legacy anonymous local-file entry points are disabled;
@@ -2517,38 +2671,38 @@ not rehearsed with an existing database. `DO_NOT_TRACK=true` remains baked in.
 
 | Template | Code | Services | Key decisions and lessons |
 |---|---|---|---|
-| Cognee AI Memory Platform with MCP | `cognee-ai-memory-p-1` | cognee-api (`cognee/cognee:1.6.8`), cognee-mcp (`main-5870f15`, a tested compatible build from a different source commit, http `/mcp`), Postgres | MCP 421 fixed with the DNS-rebinding flag; `EMBEDDING_API_KEY=${{LLM_API_KEY}}`; personal instance later switched to cheaper OpenRouter models; the old README code `SKKN1Y` was dead; 1.6.4 no longer signs tokens with the public `super_secret`, so a deployment with auth on needs `FASTAPI_USERS_JWT_SECRET` or every restart invalidates tokens; **MCP transport remains unauthenticated even with a backend key**; standard PG18/pgvector upgrade/replacement and logical rollback were rehearsed, raw files still need their own archive (§5.5) |
-| Multica | `multica` | frontend (Next.js), backend (Go, `/readyz`, uploads volume), pgvector | Turned a stale fork into a thin wrapper over `ghcr.io/multica-ai/*` (v0.4.41, now v0.10.0 with `DO_NOT_TRACK=true` baked in because v0.4.44's deployment telemetry ignores `ANALYTICS_DISABLED`); `RESEND_API_KEY=" "` default broke login (500) — blank optional defaults; realtime works through the frontend proxy despite upstream docs; rollback logs schema errors; v0.6.3 closes a removed member's realtime socket (on v0.6.2 it kept receiving the workspace's events, reproduced) |
-| projectmem | `projectmem` | projectmem (Python, volume `/data`) | No upstream image: `pip install projectmem==0.3.4 mcp==2.2.0`; stdio-only tool wrapped in a Starlette Streamable-HTTP app with bearer auth; entrypoint registers projects idempotently; `serviceConnect` instead of `railway add -r` |
-| gortex | `gortex` | gortex (Go binary v0.64.11, cosign-verified checksums, XDG dirs on `/data`), web (Next.js behind Caddy basic auth) | Default repo = gortex's own; `GORTEX_TOOLS=readonly`; socket/pid in `/tmp`; Caddy injects the daemon token so the browser never sees it; from v0.64.8 the daemon 403s any browser `Origin`, so Caddy refuses cross-site `/v1` requests itself and strips `Origin` from same-origin ones; `/healthz` proxied to Node; repo connection lag |
-| Observal | `observal` | web (nginx), api + worker (same image, role switch, `observal-*:1.15.1`), Postgres 18 (Railway), ClickHouse (upstream tuning), Redis | uvicorn dual-stack bind; XFF edge-hop strip; websocket origin patched in the bundle at start (1.15 builds it from the page origin, so the guard that refused to start without the old line had to go or the UI would crash-loop; `/.well-known/ard.json` routed to the API); api starts as root only to hand the key volume to `appuser` (HOME!); seeded demo accounts with generated passwords; Data Migration screen unsupported (needs shared volume); `observal doctor patch --all-harnesses`; 1.15.1 turns vendor usage reporting on and its migration erases stored choices, so the entrypoint stores "off" when none is stored (`USAGE_PING_DEFAULT=off`) |
-| WeKnora | `weknora` | frontend (nginx, v0.9.0-tag config), app (Go, `[::]`, Postgres wait), docreader (gRPC, inline images), ParadeDB (v0.25.11), Redis | Config from the release tag, not main; `SERVER_HOST=[::]`; Redis `rmdir lost+found`; no `PG*` aliases on ParadeDB; forwarded-proto/for maps for OIDC and client IPs; bootstrap admin by email + redeploy; rename before publish; v0.8.2 nginx ports: fail-closed `/embed/` `auth_request`, internal local-browser RPC 404s at the edge, `/mcp/` proxied; v0.8.3 moves ParadeDB to v0.25.11 (v0.22's pgvector/pg_search crash-loop on large imports), an image setting outside the repo, and the extension catalog must follow the image (image first and migration 115 does it, otherwise `ALTER EXTENSION … UPDATE` by hand) |
-| EverOS | `everos` | everos (python:3.12-slim + `everos[multimodal]==1.7.0` from PyPI, Caddy 2.11.9 in the same container, volume `/data`) | No upstream image and no auth: Caddy bearer gate on `PORT`, app on private `:8000` for the header-less official plugins; token charset/length validated (Caddy matcher wildcards); fail-fast on the LLM key; `everos init` on cold start despite docs; zombie-aware Caddy watchdog (PID 1 does not reap); `EVEROS_API__HOST=` for dual-stack; `file://` reads fenced to `/data/uploads`; keyword search until embeddings exist; cover committed to the repo because upstream's banner is a user-attachment |
-| Notesnook | `notesnook-sync-server` | mongo (7.0.12, single-node RS), minio (Silo + mc since 2026-11, MinIO's images having left Docker Hub), identity/notesnook-sync/sse (v1.0-beta.46)/monograph (streetwriters images) — 6 services, each built from its own `rootDirectory` | Every app on Railway's `PORT` 8080 (image `PORT` env is overridden); single-node Mongo advertises `localhost` + clients `directConnection=true` (else ReplicaSetGhost); thin wrappers bake the fixed constants so the composer is two optional fields; all wiring by references, shared secret + MinIO creds via `${{secret()}}`/service refs; presigned attachments against the public MinIO domain, data in `/data/s3`; verified with the real signup/token/attachment path |
-| Pipecat | `pipecat` | one Python 3.12.14 / Pipecat 1.16.0 service: session API, bot processes and bundled browser client; external Daily WebRTC; no database or volume | Password-protected, one active session/worker/replica; OpenAI/Gemini/Grok native voice, OpenRouter/Ollama STT–LLM–TTS; conditional key validation before paid room creation; short-lived room tokens and cleanup; Ollama endpoint is not bundled inference; readiness and mocked adapters are not live-provider proof (§5.11) |
-| OpenPencil | `openpencil` | public Caddy gateway, private digest-pinned v0.8.4 prerelease Rust web host, 1024 MB volume at `/data` | `admin` + generated password; one shared `/data/workspace.op`; File → Save persists, Save As exports, no autosave; exact origins and private control endpoints; browser-local AI keys, shared server credential snapshots disabled; 80 tests and real save/redeploy checks, no live AI-provider validation (§5.12) |
-| Laminar | `laminar` | frontend + app-server (`ghcr.io/lmnr-ai/*:v0.3.4`, frontend healthcheck timeout 900 s), clickhouse-server 26.5, quickwit v0.9.1, postgres 16 — 5 services, each from its own `rootDirectory` | **Two required fields, both GitHub OAuth.** `ENVIRONMENT=LITE` drops broker/cache dependencies while Quickwit remains for search; the Rust app-server binds IPv4 only so the wrapper bridges it onto the IPv6 private network with `socat`; Next.js needed `HOSTNAME=::` exported in the entrypoint because Railway injects that variable at run time; the self-hosted login accepts any email with no password until OAuth is set, so the entrypoint requires an IdP unless passwordless risk is explicitly accepted; forced email with an IdP is guarded too; `healthcheckPath` rejected `/sign-in` and `/robots.txt` and the root 307s, leaving `/api/auth/ok`; fresh local-email/OTLP/query/search and full replacement passed; no old-data or real OAuth/browser rehearsal (§5.15) |
-| HertzBeat | `apache-hertzbeat` | hertzbeat (`apache/hertzbeat:1.9.0`, Hibernate PostgreSQL dialect set by env), postgres 15, victoria-metrics — 3 services, each from its own `rootDirectory` | **Zero composer fields; `deploy -t` never prompted.** Environment-only overrides moved it off embedded H2 + DuckDB onto Postgres + VictoriaMetrics, with defaults read from the pinned image because the repo compose is EclipseLink-mismatched and pins an unpublished tag; Flyway's `{vendor}` resolved itself; `/actuator/health` was 401 until the entrypoint opened it in `sureness.yml`; the same entrypoint rewrites the file-based `admin` credential from `${{secret(24)}}`; bad logins return HTTP 200 with an error body; monitor params use `paramValue` (§5.14) |
+| Cognee AI Memory Platform with MCP | `cognee-ai-memory-p-1` | cognee-api (`cognee/cognee:1.6.11`), cognee-mcp (`main-c78a56f`, built from the v1.6.11 release commit, http `/mcp`), Postgres (`postgres-ssl:18`, pgvector 0.8.7) | MCP 421 fixed with the DNS-rebinding flag; `EMBEDDING_API_KEY=${{LLM_API_KEY}}`; personal instance later switched to cheaper OpenRouter models; the old README code `SKKN1Y` was dead; 1.6.4 no longer signs tokens with the public `super_secret`, so a deployment with auth on needs `FASTAPI_USERS_JWT_SECRET` or every restart invalidates tokens; **MCP transport remains unauthenticated even with a backend key**; standard PG18/pgvector upgrade/replacement and logical rollback were rehearsed, raw files still need their own archive; 1.6.11 moves graph source refs into their own tables and stores new collections as `halfvec` (pgvector ≥ 0.7.0), rehearsed in place on Railway with a stub LLM (§5.5) |
+| Multica | `multica` | frontend (Next.js), backend (Go, `/readyz`, uploads volume), pgvector | Turned a stale fork into a thin wrapper over `ghcr.io/multica-ai/*` (v0.4.41, now v0.14.0 with `DO_NOT_TRACK=true` baked in because v0.4.44's deployment telemetry ignores `ANALYTICS_DISABLED`); `RESEND_API_KEY=" "` default broke login (500) — blank optional defaults; realtime works through the frontend proxy despite upstream docs; rollback logs schema errors; v0.6.3 closes a removed member's realtime socket (on v0.6.2 it kept receiving the workspace's events, reproduced) |
+| projectmem | `projectmem` | projectmem (Python, volume `/data`) | No upstream image: `pip install projectmem==0.3.7 mcp==2.2.0` (0.3.7 adds the `start_session` and `precheck_files` tools); stdio-only tool wrapped in a Starlette Streamable-HTTP app with bearer auth; entrypoint registers projects idempotently; `serviceConnect` instead of `railway add -r` |
+| gortex | `gortex` | gortex (Go binary v0.64.11, cosign-verified checksums, XDG dirs on `/data`; **open:** the default config's first index fills the 5120 MB volume, §5.8), web (Next.js behind Caddy basic auth) | Default repo = gortex's own; `GORTEX_TOOLS=readonly`; socket/pid in `/tmp`; Caddy injects the daemon token so the browser never sees it; from v0.64.8 the daemon 403s any browser `Origin`, so Caddy refuses cross-site `/v1` requests itself and strips `Origin` from same-origin ones; `/healthz` proxied to Node; repo connection lag |
+| Observal | `observal` | web (nginx), api + worker (same image, role switch, `ghcr.io/agenticresourceregistry/observal-*:1.17.1`; `ghcr.io/observal/*` stops at 1.15.1), Postgres 18 (Railway), ClickHouse (upstream tuning), Redis | uvicorn dual-stack bind; XFF edge-hop strip; websocket origin patched in the bundle at start (1.15 builds it from the page origin, so the guard that refused to start without the old line had to go or the UI would crash-loop; `/.well-known/ard.json` routed to the API); api starts as root only to hand the key volume to `appuser` (HOME!); seeded demo accounts with generated passwords; Data Migration screen unsupported (needs shared volume); `observal doctor patch --all-harnesses`; 1.15.1 turns vendor usage reporting on and its migration erases stored choices, so the entrypoint stores "off" when none is stored (`USAGE_PING_DEFAULT=off`); upstream moved to `AgenticResourceRegistry/AgenticResourceRegistry` at 1.16.0, and 1.17.1 needed only the image path (migrations 046–055 through the reworked init, entrypoint hooks unchanged) |
+| WeKnora | `weknora` | frontend (nginx, v0.9.1-tag config), app (Go, `[::]`, Postgres wait), docreader (gRPC, inline images), ParadeDB (v0.25.11), Redis | Config from the release tag, not main; `SERVER_HOST=[::]`; Redis `rmdir lost+found`; no `PG*` aliases on ParadeDB; forwarded-proto/for maps for OIDC and client IPs; bootstrap admin by email + redeploy; rename before publish; v0.8.2 nginx ports: fail-closed `/embed/` `auth_request`, internal local-browser RPC 404s at the edge, `/mcp/` proxied; v0.8.3 moves ParadeDB to v0.25.11 (v0.22's pgvector/pg_search crash-loop on large imports), an image setting outside the repo, and the extension catalog must follow the image (image first and migration 115 does it, otherwise `ALTER EXTENSION … UPDATE` by hand) — though the definition kept deploying v0.22.2 until a change set on `source.image` fixed it on 2026-12-02 (the October one was never staged, §7); v0.9.1 adds `chunked_transfer_encoding on` to the API proxy |
+| EverOS | `everos` | everos (python:3.12-slim + `everos[multimodal]==1.8.0` from PyPI, Caddy 2.11.9 in the same container, volume `/data`) | No upstream image and no auth: Caddy bearer gate on `PORT`, app on private `:8000` for the header-less official plugins; token charset/length validated (Caddy matcher wildcards); fail-fast on the LLM key; `everos init` on cold start despite docs; zombie-aware Caddy watchdog (PID 1 does not reap); `EVEROS_API__HOST=` for dual-stack; `file://` reads fenced to `/data/uploads`; keyword search until embeddings exist; cover committed to the repo because upstream's banner is a user-attachment; 1.8.0 refuses public host names, so Caddy sends `Host: 127.0.0.1:8000` on all three proxies |
+| Notesnook | `notesnook-sync-server` | mongo (7.0.12, single-node RS), minio (Silo + mc since 2026-11, MinIO's images having left Docker Hub), identity/notesnook-sync/sse (v1.0-beta.52)/monograph (streetwriters images) — 6 services, each built from its own `rootDirectory` | Every app on Railway's `PORT` 8080 (image `PORT` env is overridden); single-node Mongo advertises `localhost` + clients `directConnection=true` (else ReplicaSetGhost); thin wrappers bake the fixed constants so the composer is two optional fields; all wiring by references, shared secret + MinIO creds via `${{secret()}}`/service refs; presigned attachments against the public MinIO domain, data in `/data/s3`; verified with the real signup/token/attachment path; beta.49's Mongo-stored reset-link keys need the opt-in OpenIddict engine |
+| Pipecat | `pipecat` | one Python 3.12.14 / Pipecat 1.17.0 service: session API, bot processes and bundled browser client; external Daily WebRTC; no database or volume | Password-protected, one active session/worker/replica; OpenAI/Gemini/Grok native voice, OpenRouter/Ollama STT–LLM–TTS; conditional key validation before paid room creation; short-lived room tokens and cleanup; Ollama endpoint is not bundled inference; readiness and mocked adapters are not live-provider proof (§5.11) |
+| OpenPencil | `openpencil` | public Caddy gateway, private v0.8.6 prerelease Rust web host pinned by image-index digest, 1024 MB volume at `/data` | `admin` + generated password; one shared `/data/workspace.op`; File → Save persists, Save As exports, no autosave; exact origins and private control endpoints; browser-local AI keys, shared server credential snapshots disabled; 80 tests and real save/redeploy checks, no live AI-provider validation (§5.12) |
+| Laminar | `laminar` | frontend + app-server (`ghcr.io/lmnr-ai/*:v0.3.5`, frontend healthcheck timeout 900 s), clickhouse-server 26.5, quickwit v0.9.1, postgres 16 — 5 services, each from its own `rootDirectory` | **Two required fields, both GitHub OAuth.** `ENVIRONMENT=LITE` drops broker/cache dependencies while Quickwit remains for search; the Rust app-server binds IPv4 only so the wrapper bridges it onto the IPv6 private network with `socat`; Next.js needed `HOSTNAME=::` exported in the entrypoint because Railway injects that variable at run time; the self-hosted login accepts any email with no password until OAuth is set, so the entrypoint requires an IdP unless passwordless risk is explicitly accepted; forced email with an IdP is guarded too; `healthcheckPath` rejected `/sign-in` and `/robots.txt` and the root 307s, leaving `/api/auth/ok`; fresh local-email/OTLP/query/search and full replacement passed; v0.3.5 rehearsed as an in-place upgrade with data on Railway; the vendored Quickwit index copy is redundant since v0.3.1; no real OAuth/browser rehearsal (§5.15) |
+| HertzBeat | `apache-hertzbeat` | hertzbeat (`apache/hertzbeat:1.9.0`, Hibernate PostgreSQL dialect set by env; **open:** 1.9.1 has no image yet, §5.14), postgres 15, victoria-metrics — 3 services, each from its own `rootDirectory` | **Zero composer fields; `deploy -t` never prompted.** Environment-only overrides moved it off embedded H2 + DuckDB onto Postgres + VictoriaMetrics, with defaults read from the pinned image because the repo compose is EclipseLink-mismatched and pins an unpublished tag; Flyway's `{vendor}` resolved itself; `/actuator/health` was 401 until the entrypoint opened it in `sureness.yml`; the same entrypoint rewrites the file-based `admin` credential from `${{secret(24)}}`; bad logins return HTTP 200 with an error body; monitor params use `paramValue` (§5.14) |
 | Fabric | `fabric` | one Go service built from pinned upstream source (no upstream image), volume at `/home/appuser/.config/fabric` | **Built from source without forking.** A 190 MB fork pinned 27 releases behind became a 228 KB repo whose Dockerfile clones a pinned tag, asserts that tag's commit so a moved tag fails the build, and applies a patch that began at 84 lines (`/health` plus its auth exemption, `text/readystream` → `text/event-stream`, CORS off hardcoded `localhost:5173`) and is now only `/health` — at v1.4.518 upstream took the other two, its CORS (`FABRIC_CORS_ORIGINS`) answers preflight before the key check where the old hunk 401'd it, and the key moved from `--api-key` to the environment; the bump to v1.4.478 brought two upstream security fixes and forced Go 1.26; Fabric reads providers from `~/.config/fabric/.env` not the process env, so keys land in plaintext on the volume; `railway.json` supplies the healthcheck the reference project lacked, and that reference project later vanished (§5.16) |
-| Persistent mise Workspace | `persistent-mise-workspace` | one private Debian 13 Linux/amd64 SSH workspace with mise 2026.11.9, Node 24.21.0, Python 3.13.15, uv 0.12.11 and Tini; `/root` volume 5000 MB | No public listener or app keys; offline first-boot seed at identical install prefix; preserve owner files/tools and never run volume content at boot; CI trust guard; native IaC variable preservation; 2 vCPU/2 GiB, sleep off, daily backups verified in fresh copy; 27 tests plus real redeploy and deleted-runtime backup recovery (§5.13) |
-| LongMemory | `longmemory` | longmemory (Node server, `/v1/*` + `/mcp`, SQLite on a `/data` volume) and dashboard (Next.js) — 2 services, each from its own `rootDirectory` | **Zero composer fields; `deploy -t` prompted for nothing.** Pinned by commit SHA because the newest tag is 155 commits behind a `main` that reports a lower version, and the GHCR image is not public; `LONGMEMORY_HOST=::` gave Node a dual-stack socket with no socat needed; the dashboard entrypoint exports `HOSTNAME=::` because Railway injects it at run time; the server ships an EMPTY api key so the entrypoint refuses to boot without one; db in a `/data/db` subdirectory with a root chown then `gosu` drop; literal defaults (`PORT=8080`, `""`) were nulled into required fields by generation so constants were baked into the images instead; without an embedding key recall is lexical and `strict` mode can hide the matching memory (§5.17) |
-| OpenKnowledge | `openknowledge` | ok (`@inkeep/open-knowledge@0.89.7` on `node:24-slim`, editor + `/mcp`, git repo on a 1 GB `/data` volume), oauth2-proxy v7.15.6 and caddy 2.11.9 — 3 services, each from its own `rootDirectory`, **only caddy public** | **Three required fields for browser OAuth; Google by default, other providers documented.** The server has no login of its own, so Caddy fronts everything and splits by path: `/mcp*` on a bearer token straight to the app, the rest through oauth2-proxy to Google — two paths because agents cannot do an interactive login and browsers cannot attach a bearer to the `/collab` WebSocket; oauth2-proxy's default `[::]:4180` made Railway start and stop the container with no error until every service was moved to `:8080`; `OK_EXTERNAL_URL` doubles as a Host allowlist so the app 403s any direct probe and must be reached over `railway ssh`; the cookie secret needs `${{secret(32, "abcdef0123456789")}}` because oauth2-proxy validates byte length; `git` is a hard boot requirement and `ok init` must be fed `< /dev/null`; MCP over streamable HTTP is session-based, so a probe that skips the `Mcp-Session-Id` handshake reports zero tools (§5.18) |
-| tlbx | `tlbx` | tlbx (`mt` release binary v11.1.8 (.NET 11 Native AOT) + mise v2026.11.9 on `node:22-bookworm-slim`, shells and coding agents, 5 GB `/data` volume) and caddy 2.11.9 — 2 services, each from its own `rootDirectory`, **only caddy public** | **Zero composer fields.** The app serves HTTPS only and has no HTTP mode, so Caddy fronts it over TLS with verification skipped and answers the health probe itself; the app service gets no healthcheck at all. Its same-origin check compares the browser `Origin` to `request.Host` on scheme, host and port, and Caddy's TLS transport rewrites `Host`, so every WebSocket 403'd while the page loaded — fixed with `header_up Host {http.request.hostport}`. `HOME`, the npm prefix and mise's data live on the volume so installs survive redeploys; `${{secret(48)}}` generates the password. Sessions end on redeploy and there is no Docker. App previews now use the main origin; password login through Caddy needs no Local Connect pairing (§5.19) |
-| codeg | `codeg` | codeg (`xintaofei/codeg:0.45.0`, Rust server + Next.js UI, SQLite on a 5 GB `/data` volume) — **1 service, no gateway** | **Zero composer fields.** Upstream publishes multi-arch images, so the template is a thin `FROM` pin; the app speaks plain HTTP on a configurable port, so Railway's edge reaches it directly. `CODEG_TOKEN=${{secret(32, hex)}}`; with no token the app generates and logs one rather than serving open. `VOLUME` inherited from the base image built fine, and the app writes its database straight into a root-owned mount root beside `lost+found` with no entrypoint. Health is `/` (200 unauthenticated) — every unknown `/api/*` path answers a misleading `501`, and `/api/health` is POST-only. Agent CLIs and in-place updates do not survive a redeploy; both stated in the listing (§5.20) |
-| Orca | `orca` | orca (`orca-ide` 1.4.261 checksum-verified `.deb` on `debian:13-slim`, plain-Node serve mode, home on a 5 GB `/data` volume) — **1 service, no gateway** | Merged [PR #1](https://github.com/RockinPaul/orca_railway_template/pull/1); direct foreground shutdown plus a kernel profile lock. First upgrades from the old wrapper require verified graceful preparation and a whole-volume backup; see §5.21 for the populated local rehearsal and separate no-chat reference rollout. **Zero composer fields and no password**: Orca mints pairing credentials on first boot. The advertised address is `wss://$RAILWAY_PUBLIC_DOMAIN`, without a port; pairing authentication remains required. Set passwd home to `/data/home` when dropping privileges so replacement preserves identity. Historical Electron/Xvfb observations are retained in §5.21. |
-| DSH + LongMemory | `dsh-longmemory` | dsh (`@deepseek-ai/dsh` 0.1.7-rc.2 on `node:22`, Caddy 2.11.9 binary in the same container, mise v2026.11.9, 5 GB `/data`) and longmemory (built from the §5.17 template repo, 1 GB `/data`) — 2 services, **only dsh public** | **Zero required fields**; `DEEPSEEK_API_KEY` optional because the UI takes it. The app binds loopback only and refuses 0.0.0.0, so Caddy runs beside it; its `/api` fence needs `Host` passed through and the public domain registered with `--trusted-host`, else every WebSocket is 403. The generated `DSH_GATE_PASSWORD` protects the public gateway; token redemption stays internal, inside the same guarded Caddy `route`. LongMemory joins as a streamable-http MCP row applied by `--patch`, with the reconnect budget raised because the default gives up before a sibling's source build finishes. Three older marketplace templates for the same app pin a pre-auth rc and two use the full trademark in their names (§5.22) |
-| Mirage Daemon | `mirage-daemon` | mirage (`mirage-ai` 0.0.8 on `python:3.12-slim` with storage/data backends + Monty + quickjs-ng 0.18.0 wasm, socat dual-stack relay, `/data` volume) — **1 service** | **Zero required fields**; `MIRAGE_AUTH_TOKEN=${{secret(48)}}`, entrypoint refuses empty/short tokens. Railway's health probe sends `Host: healthcheck.railway.app` and the daemon fences Host before auth → first deploy failed until it was trusted; uvicorn is single-family under asyncio so socat fronts a loopback bind; the daemon SIGTERMs itself 30 s after its last workspace (0 = now) so the grace is ten years plus restart `ALWAYS`; live registry starts empty after restart; recreate restores sessions but not RAM files, which need snapshot download/load; HTTP MCP uses the same bearer; script runtimes need `mode: exec` and JS needs the pinned `qjs-wasi.wasm` (§5.23) |
+| Persistent mise Workspace | `persistent-mise-workspace` | one private Debian 13 Linux/amd64 SSH workspace with mise 2026.12.1, Node 24.21.0, Python 3.13.15, uv 0.12.11 and Tini; `/root` volume 5000 MB | No public listener or app keys; offline first-boot seed at identical install prefix; preserve owner files/tools and never run volume content at boot; CI trust guard; native IaC variable preservation; 2 vCPU/2 GiB, sleep off, daily backups verified in fresh copy; 27 tests plus real redeploy and deleted-runtime backup recovery; listing not republished since its overview passed the 10,000-character limit (§5.13) |
+| LongMemory | `longmemory` | longmemory (Node server, `/v1/*` + `/mcp`, SQLite on a `/data` volume) and dashboard (Next.js) — 2 services, each from its own `rootDirectory` | **Zero composer fields; `deploy -t` prompted for nothing.** Pinned by commit SHA because the newest tag is 155 commits behind a `main` that reports a lower version, and the GHCR image is not public; `LONGMEMORY_HOST=::` gave Node a dual-stack socket with no socat needed; the dashboard entrypoint exports `HOSTNAME=::` because Railway injects it at run time; the server ships an EMPTY api key so the entrypoint refuses to boot without one; db in a `/data/db` subdirectory with a root chown then `gosu` drop; literal defaults (`PORT=8080`, `""`) were nulled into required fields by generation so constants were baked into the images instead; without an embedding key recall is lexical and `strict` mode can hide the matching memory; **open:** v2.0.1 held, and the dashboard has no login (§5.17) |
+| OpenKnowledge | `openknowledge` | ok (`@inkeep/open-knowledge@0.89.20` on `node:24-slim`, editor + `/mcp`, git repo on a 1 GB `/data` volume), oauth2-proxy v7.15.6 and caddy 2.11.9 — 3 services, each from its own `rootDirectory`, **only caddy public** | **Three required fields for browser OAuth; Google by default, other providers documented.** The server has no login of its own, so Caddy fronts everything and splits by path: `/mcp*` on a bearer token straight to the app, the rest through oauth2-proxy to Google — two paths because agents cannot do an interactive login and browsers cannot attach a bearer to the `/collab` WebSocket; oauth2-proxy's default `[::]:4180` made Railway start and stop the container with no error until every service was moved to `:8080`; `OK_EXTERNAL_URL` doubles as a Host allowlist so the app 403s any direct probe and must be reached over `railway ssh`; the cookie secret needs `${{secret(32, "abcdef0123456789")}}` because oauth2-proxy validates byte length; `git` is a hard boot requirement and `ok init` must be fed `< /dev/null`; MCP over streamable HTTP is session-based, so a probe that skips the `Mcp-Session-Id` handshake reports zero tools (§5.18) |
+| tlbx | `tlbx` | tlbx (`mt` release binary v11.6.0 (.NET 11 Native AOT) + mise v2026.12.1 on `node:22-bookworm-slim`, shells and coding agents, 5 GB `/data` volume) and caddy 2.11.9 — 2 services, each from its own `rootDirectory`, **only caddy public** | **Zero composer fields.** The app serves HTTPS only and has no HTTP mode, so Caddy fronts it over TLS with verification skipped and answers the health probe itself; the app service gets no healthcheck at all. Its same-origin check compares the browser `Origin` to `request.Host` on scheme, host and port, and Caddy's TLS transport rewrites `Host`, so every WebSocket 403'd while the page loaded — fixed with `header_up Host {http.request.hostport}`. `HOME`, the npm prefix and mise's data live on the volume so installs survive redeploys; `${{secret(48)}}` generates the password. Sessions end on redeploy and there is no Docker. App previews now use the main origin; password login through Caddy needs no Local Connect pairing (§5.19) |
+| codeg | `codeg` | codeg (`xintaofei/codeg:0.50.2`, Rust server + Next.js UI, SQLite on a 5 GB `/data` volume) — **1 service, no gateway** | **Zero composer fields.** Upstream publishes multi-arch images, so the template is a thin `FROM` pin; the app speaks plain HTTP on a configurable port, so Railway's edge reaches it directly. `CODEG_TOKEN=${{secret(32, hex)}}`; with no token the app generates and logs one rather than serving open. `VOLUME` inherited from the base image built fine, and the app writes its database straight into a root-owned mount root beside `lost+found` with no entrypoint. Health is `/` (200 unauthenticated) — every unknown `/api/*` path answers a misleading `501`, and `/api/health` is POST-only. Agent CLIs and in-place updates do not survive a redeploy; both stated in the listing. Passes its healthcheck with no `PORT` variable because it listens on 8080 (§5.20) |
+| Orca | `orca` | orca (`orca-ide` 1.4.287 checksum-verified `.deb` on `debian:13-slim`, plain-Node serve mode, home on a 5 GB `/data` volume) — **1 service, no gateway** | Merged [PR #1](https://github.com/RockinPaul/orca_railway_template/pull/1); direct foreground shutdown plus a kernel profile lock. First upgrades from the old wrapper require verified graceful preparation and a whole-volume backup; see §5.21 for the populated local rehearsal and separate no-chat reference rollout. **Zero composer fields and no password**: Orca mints pairing credentials on first boot. The advertised address is `wss://$RAILWAY_PUBLIC_DOMAIN`, without a port; pairing authentication remains required. Set passwd home to `/data/home` when dropping privileges so replacement preserves identity. Historical Electron/Xvfb observations are retained in §5.21. |
+| DSH + LongMemory | `dsh-longmemory` | dsh (`@deepseek-ai/dsh` 0.1.7-rc.2 on `node:22`, Caddy 2.11.9 binary in the same container, mise v2026.12.1, 5 GB `/data`) and longmemory (built from the §5.17 template repo, 1 GB `/data`) — 2 services, **only dsh public** | **Zero required fields**; `DEEPSEEK_API_KEY` optional because the UI takes it. The app binds loopback only and refuses 0.0.0.0, so Caddy runs beside it; its `/api` fence needs `Host` passed through and the public domain registered with `--trusted-host`, else every WebSocket is 403. The generated `DSH_GATE_PASSWORD` protects the public gateway; token redemption stays internal, inside the same guarded Caddy `route`. LongMemory joins as a streamable-http MCP row applied by `--patch`, with the reconnect budget raised because the default gives up before a sibling's source build finishes. Three older marketplace templates for the same app pin a pre-auth rc and two use the full trademark in their names (§5.22) |
+| Mirage Daemon | `mirage-daemon` | mirage (`mirage-ai` 0.1.0 on `python:3.12-slim` with storage/data backends + Monty + quickjs-ng 0.18.0 wasm, socat dual-stack relay, `/data` volume) — **1 service** | **Zero required fields**; `MIRAGE_AUTH_TOKEN=${{secret(48)}}`, entrypoint refuses empty/short tokens. Railway's health probe sends `Host: healthcheck.railway.app` and the daemon fences Host before auth → first deploy failed until it was trusted; uvicorn is single-family under asyncio so socat fronts a loopback bind; the daemon SIGTERMs itself 30 s after its last workspace (0 = now) so the grace is ten years plus restart `ALWAYS`; 0.1.0 keeps workspace configs across restarts (listed `stopped`, `workspace start` restores session state) but not RAM files, which need snapshot download/load; HTTP MCP uses the same bearer; script runtimes need `mode: exec` plus a declared `machines:` block (0.1.0) and JS needs the pinned `qjs-wasi.wasm`; 0.1.0 clients use `MIRAGE_DAEMON_URL`/`MIRAGE_TOKEN` (§5.23) |
 | Yao Agents | `yao-agents` | yao (`yaoapp/yao:1.0.0` upstream multi-arch image + su-exec/socat/tini, app + SQLite in `/data/yao` on a 5 GB volume) — **1 service** | **Zero required fields**; `YAO_ROOT_PASSWORD=${{secret(24)}}`. The bundled app creates root with a hard-coded `Yao123++`, so the entrypoint runs `yao init`, re-hashes root from the secret via `models.__yao.user.UpdateWhere` on every boot, and refuses to start without one (proven at the bcrypt layer; the login itself is captcha-gated). The app's `.env` is loaded with `godotenv.Overload` and beats Railway variables, so production/loopback/port are written into it; `YAO_HOST=::` crashes with `Host not found` so socat fronts the IPv4 engine; app in a subdirectory because `yao init` refuses the `lost+found` mount root. Modified Apache-2.0 with a 50-employee/USD 1M commercial clause, stated verbatim (§5.24) |
-| HolyClaude Workstation | `holyclaude-workstation` | holyclaude (`coderluii/holyclaude:1.6.8` upstream multi-arch image + one entrypoint, ~13 GB, state on a 5 GB volume at `/home/claude/.claude`) — **1 service** | `CLOUDCLI_PASSWORD=${{secret(24)}}` plus a prefilled `PORT=3001` (nothing to type). Volume mounts at the app's own state directory because upstream refuses a symlinked durable root, and `/workspace` symlinks into it; the entrypoint registers the single CloudCLI account against a loopback-only instance before the public server starts (a background registration raced the healthcheck and lost), since upstream's first run is browser registration; `cd /` before replacing the inherited `WORKDIR`. Replaces a stale third-party `holyclaude` template that had no volume. AGPL-3.0 web UI over MIT glue (§5.25) |
+| HolyClaude Workstation | `holyclaude-workstation` | holyclaude (`coderluii/holyclaude:1.7.1` upstream multi-arch image + one entrypoint, ~13 GB, state on a 5 GB volume at `/home/claude/.claude`) — **1 service** | `CLOUDCLI_PASSWORD=${{secret(24)}}` plus a prefilled `PORT=3001` (nothing to type). Volume mounts at the app's own state directory because upstream refuses a symlinked durable root, and `/workspace` symlinks into it; the entrypoint registers the single CloudCLI account against a loopback-only instance before the public server starts (a background registration raced the healthcheck and lost), since upstream's first run is browser registration; `cd /` before replacing the inherited `WORKDIR`. Replaces a stale third-party `holyclaude` template that had no volume. 1.7.1 puts a HolyClaude gateway (sessions, password change, `API_KEY` check) in front of CloudCLI on loopback 3002. AGPL-3.0 web UI over MIT glue (§5.25) |
 | Octop | `octop` | octop (`python:3.12-slim` + the released PyPI wheel installed with uv, socat relay, 996 MB, state on a 5 GB volume at `/data`) — **1 service** | `OCTOP_DEFAULT_PASSWORD=${{secret(24)}}` plus a prefilled `PORT=8080`. The published wheel already carries the built React dashboard, so upstream's npm stage is skipped; **pip cannot install it at all** (`ResolutionTooDeep`) so uv is mandatory, and `evdev` needs a compiler at build time. uvicorn cannot bind dual-stack → socat. Upstream already randomises the admin password into `credential.txt`; the template supplies a secret instead so it shows in the Railway UI, and deliberately does **not** re-apply it on later boots. `railway.json`'s healthcheck read back null — set on the service instance instead (§5.26) |
-| Coddy | `coddy` | coddy (1.4.28; `alpine:3.22` + the static Go binary copied out of upstream's published `scratch` image, **57 MB**, state on a 5 GB volume at `/data`) — **1 service** | `CODDY_HTTP_PASSWORD=${{secret(24)}}` and `CODDY_HTTP_TOKEN=${{secret(32)}}` plus a prefilled `PORT=8080`. A scratch upstream has no shell, so the binary is copied out rather than the image inherited. Authentication is off by default upstream, so both gates are made mandatory and fail closed. **First Go service that needed no socat** — `-H ::` is genuinely dual-stack. `ALWAYS` restart because a clean SIGTERM exits 0. The Telegram gateway is included: the published image carries the `gateway` tag, contrary to the first listing (§5.27) |
-| PenguinHarness | `penguinharness` | penguin (`hiyouga/penguinharness:0.2.18` upstream multi-arch image used as-is, state on a 5 GB volume at `/data`) — **1 service** | `PENGUIN_SEED_ADMIN_PASSWORD=${{secret(24)}}` plus a prefilled `PORT=8080`. Upstream's own entrypoint already chowned only the top level of the data root and `exec setpriv`-ed in place, so the wrapper adds environment plus one guard and nothing else. Authentication is **on** by default — the hosted problem was the delivery channel: with no password configured the server prints a one-time claim link to the container log. Seeding happens only while no user exists, and the claim link returns while the password is still flagged initial, so rotating the variable leaves a way in rather than a lockout (all four states measured). Node binds dual-stack on `::` → **no socat**; `ALWAYS` because a clean SIGTERM exits 0. 0.2.15 stopped keyless gateway model rows from borrowing the vendor's env API key (it was sent to the gateway), and a failed claim link now redirects to login instead of 401 (§5.28) |
-| Scrumboy | `scrumboy-1` | scrumboy (`ghcr.io/markrai/scrumboy:3.40.3` upstream multi-arch image used as-is + curl/tini, **44 MB**, SQLite on a 5 GB volume at `/data`) — **1 service** | `SCRUMBOY_OWNER_PASSWORD=${{secret(24)}}` plus prefilled `PORT=8080`, `SCRUMBOY_OWNER_EMAIL` and `SCRUMBOY_PUBLIC_BASE_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}` (the reference survives generation; the literals did not). The Owner is whoever posts to `/api/auth/bootstrap` first and the API serves anonymous **reads and writes** until then, so the entrypoint claims it against a `127.0.0.1` listener before the public port opens, idempotent on 201/409 and fail-closed otherwise; **the race was run as a test** — 400 attacker attempts, zero wins. Password passed on stdin, absent from `ps` and logs. Encryption key is base64 of 32 bytes so `${{secret}}` cannot express it: generated on first boot onto the volume. Third no-socat Go service; `ALWAYS` because SIGTERM exits 0. Published as `scrumboy-1` because a third-party `scrumboy` with no variables or healthcheck already existed (§5.29) |
-| Trivy Server | `trivy-server` | trivy (`ghcr.io/aquasecurity/trivy:0.76.2` upstream multi-arch image used as-is, 179 MB, 1.3 GB vulnerability DB on a 5 GB volume at `/data`) — **1 service** | `TRIVY_TOKEN=${{secret(32)}}` plus a prefilled `PORT=8080`. **No browser surface at all** — `GET /` is a bare 404; the listing leads with the client command and points at `/version`. The token is mandatory because upstream's optional token is paired with a loopback default bind and their guidance for an exposed server is to set one; an empty token disables auth entirely (`token != "" && token != header`), and an open server lets a stranger write and delete shared cache entries other clients' scans depend on. Every setting arrives as a `TRIVY_*` env var so the token never enters `ps`. DB downloads **before** the listener opens (8 s cold, 3 s warm, 600 s timeout); exclusive cache lock so **single replica only**; `ALWAYS` because SIGTERM exits 0 (§5.30) |
+| Coddy | `coddy` | coddy (1.4.61; `alpine:3.22` + the static Go binary copied out of upstream's published `scratch` image, **57 MB**, state on a 5 GB volume at `/data`) — **1 service** | `CODDY_HTTP_PASSWORD=${{secret(24)}}` and `CODDY_HTTP_TOKEN=${{secret(32)}}` plus a prefilled `PORT=8080`. A scratch upstream has no shell, so the binary is copied out rather than the image inherited. Authentication is off by default upstream, so both gates are made mandatory and fail closed. **First Go service that needed no socat** — `-H ::` is genuinely dual-stack. `ALWAYS` restart because a clean SIGTERM exits 0. The Telegram gateway is included: the published image carries the `gateway` tag, contrary to the first listing (§5.27) |
+| PenguinHarness | `penguinharness` | penguin (`hiyouga/penguinharness:0.2.20` upstream multi-arch image used as-is, state on a 5 GB volume at `/data`) — **1 service** | `PENGUIN_SEED_ADMIN_PASSWORD=${{secret(24)}}` plus a prefilled `PORT=8080`. Upstream's own entrypoint already chowned only the top level of the data root and `exec setpriv`-ed in place, so the wrapper adds environment plus one guard and nothing else. Authentication is **on** by default — the hosted problem was the delivery channel: with no password configured the server prints a one-time claim link to the container log. Seeding happens only while no user exists, and the claim link returns while the password is still flagged initial, so rotating the variable leaves a way in rather than a lockout (all four states measured). Node binds dual-stack on `::` → **no socat**; `ALWAYS` because a clean SIGTERM exits 0. 0.2.15 stopped keyless gateway model rows from borrowing the vendor's env API key (it was sent to the gateway), and a failed claim link now redirects to login instead of 401 (§5.28) |
+| Scrumboy | `scrumboy-1` | scrumboy (`ghcr.io/markrai/scrumboy:3.45.0` upstream multi-arch image used as-is + curl/tini, **44 MB**, SQLite on a 5 GB volume at `/data`) — **1 service** | `SCRUMBOY_OWNER_PASSWORD=${{secret(24)}}` plus prefilled `PORT=8080`, `SCRUMBOY_OWNER_EMAIL` and `SCRUMBOY_PUBLIC_BASE_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}` (the reference survives generation; the literals did not). The Owner is whoever posts to `/api/auth/bootstrap` first and the API serves anonymous **reads and writes** until then, so the entrypoint claims it against a `127.0.0.1` listener before the public port opens, idempotent on 201/409 and fail-closed otherwise; **the race was run as a test** — 400 attacker attempts, zero wins. Password passed on stdin, absent from `ps` and logs. Encryption key is base64 of 32 bytes so `${{secret}}` cannot express it: generated on first boot onto the volume. Third no-socat Go service; `ALWAYS` because SIGTERM exits 0. Published as `scrumboy-1` because a third-party `scrumboy` with no variables or healthcheck already existed (§5.29) |
+| Trivy Server | `trivy-server` | trivy (`ghcr.io/aquasecurity/trivy:0.77.0` upstream multi-arch image used as-is, 179 MB, 1.3 GB vulnerability DB on a 5 GB volume at `/data`) — **1 service** | `TRIVY_TOKEN=${{secret(32)}}` plus a prefilled `PORT=8080`. **No browser surface at all** — `GET /` is a bare 404; the listing leads with the client command and points at `/version`. The token is mandatory because upstream's optional token is paired with a loopback default bind and their guidance for an exposed server is to set one; an empty token disables auth entirely (`token != "" && token != header`), and an open server lets a stranger write and delete shared cache entries other clients' scans depend on. Every setting arrives as a `TRIVY_*` env var so the token never enters `ps`. DB downloads **before** the listener opens (8 s cold, 3 s warm, 600 s timeout); exclusive cache lock so **single replica only**; `ALWAYS` because SIGTERM exits 0 (§5.30) |
 | QwenPaw | `qwenpaw-1` | qwenpaw (`agentscope/qwenpaw:v2.3.0` upstream multi-arch image, 2.84 GB, plus a thin wrapper; working, secret and backup dirs on a 5 GB volume at `/data`) — **1 service** | `QWENPAW_AUTH_PASSWORD=${{secret(24)}}`; the entrypoint refuses to boot unless `QWENPAW_AUTH_ENABLED=true` with a 12+ character password, including an explicit `false`. **No socat**: QwenPaw skips auth for loopback peers, so an in-container relay made `/api/skills` 200 instead of 401; upstream's `--host 0.0.0.0` is right because Railway's public edge reaches the container over IPv4 (a `::` patch got 502 on every path). Auto-registration is write-once, so editing the password variable rotates nothing (stated in the listing). Persona language defaults to `zh` and is fixed at first init, so the wrapper seeds `config.json` before running init itself. llama.cpp's `GLIBC_2.38` failure was arm64-only; on amd64 it loads. Healthcheck `/api/auth/status`; `ALWAYS` because SIGTERM exits 0. Published as `qwenpaw-1` because a stale `qwenpaw` (v1.1.0, no auth) existed (§5.31) |
-| ReMe | `reme` | reme (`reme-ai[core]==0.4.2.2` on `python:3.12-slim` from a hash-pinned `requirements.lock`, Caddy 2.11.9 in the same container, Markdown workspace on a 5 GB volume at `/data`) — **1 service** | **No upstream image and no upstream auth.** The lockfile is the artefact (`--require-hashes`, compiled on linux/amd64; `reme_studio` is unconstrained upstream). Caddy holds a bcrypt hash of `REME_PASSWORD=${{secret(24)}}` (piped on stdin) and is the only public listener, while ReMe keeps its default `127.0.0.1` bind; Caddy answers `/healthz` itself and `flush_interval -1` keeps MCP and SSE streaming. A placeholder `LLM_API_KEY` lets the keyless BM25 half boot (AgentScope builds the client eagerly); embeddings switch on with `EMBEDDING_API_KEY` through a config file, never CLI overrides. Only `daily/` and `digest/` are indexed, asynchronously. A SIGTERM trap gives `exit=0` (was 137) and persists the in-memory index; `ALWAYS` (§5.32) |
+| ReMe | `reme` | reme (`reme-ai[core]==0.4.2.3` on `python:3.12-slim` from a hash-pinned `requirements.lock`, Caddy 2.11.9 in the same container, Markdown workspace on a 5 GB volume at `/data`) — **1 service** | **No upstream image and no upstream auth.** The lockfile is the artefact (`--require-hashes`, compiled on linux/amd64; `reme_studio` is unconstrained upstream). Caddy holds a bcrypt hash of `REME_PASSWORD=${{secret(24)}}` (piped on stdin) and is the only public listener, while ReMe keeps its default `127.0.0.1` bind; Caddy answers `/healthz` itself and `flush_interval -1` keeps MCP and SSE streaming. A placeholder `LLM_API_KEY` lets the keyless BM25 half boot (AgentScope builds the client eagerly); embeddings switch on with `EMBEDDING_API_KEY` through a config file, never CLI overrides. Only `daily/` and `digest/` are indexed, asynchronously. A SIGTERM trap gives `exit=0` (was 137) and persists the in-memory index; `ALWAYS` (§5.32) |
 
-| Marmot | `marmot` | `ghcr.io/marmotdata/marmot:0.13.0`, Postgres catalog and 5120 MB plugin-cache volume | Loopback-only default-admin replacement, exact wrong-credential skip and fail-closed transport/HTTP/JSON handling; private bootstrap files; MRN upsert/resolve and assets:view/manage guards verified on a fresh stack. Replacement retained catalog identity, owner-changed password and 71 cached files (about 1.7 GiB); signed security updates remain enabled. No old-data, connector or real SSO/browser rehearsal (§5.34) |
+| Marmot | `marmot` | `ghcr.io/marmotdata/marmot:0.14.0`, Postgres catalog and 5120 MB plugin-cache volume | Loopback-only default-admin replacement, exact wrong-credential skip and fail-closed transport/HTTP/JSON handling; private bootstrap files; MRN upsert/resolve and assets:view/manage guards verified on a fresh stack. Replacement retained catalog identity, owner-changed password and 71 cached files (about 1.7 GiB); signed security updates remain enabled. 0.14.0 requires `current_password` for a voluntary password change (the forced first change is exempt, so bootstrap still works) and exits 143 on SIGTERM. No old-data, connector or real SSO/browser rehearsal (§5.34) |
 
 Reference-project and template ids live in the per-template memory notes (`railway-<name>-template-ids`) and in each repo's docs.
 

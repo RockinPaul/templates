@@ -426,15 +426,16 @@ templates:
     deploy_url: https://railway.com/deploy/observal
     upstreams:
       - name: api + web images
-        repo: Observal/Observal
+        # Upstream moved from Observal/Observal and ghcr.io/observal/* in 1.16.0.
+        repo: AgenticResourceRegistry/AgenticResourceRegistry
         kind: tag
         tag_formats: ["v{version}"]
         tag_pattern: '^v\d+\.\d+\.\d+$'
         pins:
           - file: Dockerfile.api
-            pattern: '^FROM\s+ghcr\.io/observal/observal-api:(?P<version>[^\s@]+)'
+            pattern: '^FROM\s+ghcr\.io/(?:observal|agenticresourceregistry)/observal-api:(?P<version>[^\s@]+)'
           - file: Dockerfile.web
-            pattern: '^FROM\s+ghcr\.io/observal/observal-web:(?P<version>[^\s@]+)'
+            pattern: '^FROM\s+ghcr\.io/(?:observal|agenticresourceregistry)/observal-web:(?P<version>[^\s@]+)'
         relevant_paths:
           - "infra/**"
           - "install-server.sh"
