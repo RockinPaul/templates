@@ -375,8 +375,46 @@ refuses only a database last migrated before cognee 1.5 (`rekey_fork_document_id
 migration) whose graph has documents shared by several datasets; that one goes through 1.6.10
 first. Two stub facts: instructor's JSON mode sends `response_format: json_object` with the schema
 written into the prompt, so the stub has to parse the largest JSON object out of the messages; and
-entity names the stub returns must occur in the chunk text, or extraction keeps nothing. The live
-`cognee-memory` project stays on 1.6.4 on purpose.
+entity names the stub returns must occur in the chunk text, or extraction keeps nothing.
+
+**MCP bearer gate and private API, merged 2026-12-03 (PR #7, `40671bb`).** Until then the template
+was open end to end. An anonymous `GET /api/v1/datasets` on the API's public domain listed every
+dataset (`REQUIRE_AUTHENTICATION=false`), and the MCP endpoint accepted an anonymous `initialize`.
+Now Caddy 2.11.9 runs inside the cognee-mcp container as the only listener on PORT (8080), and
+cognee-mcp is bound to `127.0.0.1:8001` behind it.
+- **The gate:** every request except `GET|HEAD /health` must carry exactly
+  `Authorization: Bearer $MCP_AUTH_TOKEN`. The match is case-sensitive and nothing else is accepted.
+- **The token:** the template generates `${{secret(48)}}` (change set `0a298795`). The entrypoint
+  refuses to start on fewer than 32 characters or any character outside `[A-Za-z0-9_-]`, which keeps
+  Caddy's header matcher literal. The token is stripped by `header_up -Authorization`, so cognee-mcp
+  never sees it, and it is never in argv. `flush_interval -1` keeps Streamable HTTP and SSE unbuffered.
+- **Health:** `/health` stays open because cognee-mcp answers it with a constant body. Caddy proxies
+  it rather than answering, so a dead MCP server still fails the check.
+- **Private API:** the same change set dropped the API's `networking.serviceDomains` (a JSON `null`
+  on the key in a merge patch deletes it), so the API is private and MCP reaches it over `API_URL`.
+  A deployer who needs REST must add a domain AND set `REQUIRE_AUTHENTICATION=true`.
+- **Order:** the change set had to be applied before the merge, or every new copy would fail to
+  start without the variable.
+
+**The personal `cognee-memory` instance, upgraded 1.6.4 → 1.6.11 with the gate on 2026-12-03.**
+- **Rehearsal:** done first on a scratch copy restored from a `pg_dump` of the live database
+  (226 MB, Alembic `f6b8d0a2c4e6`, pgvector 0.8.6). Live has no TCP proxy, so the dump was streamed
+  over `railway ssh … -- sh -c 'pg_dump -Fc | base64 -w 0'` and decoded locally.
+- **Image-only rollback fails:** 1.6.4 refuses a 1.6.11 database ("Relational DB Migrations
+  failed"). Rollback is a dump restore into a clean database plus a deploy of `72e4329`, about
+  2 minutes.
+- **Live run:** volume backup and a fresh dump first. Then `MCP_AUTH_TOKEN` set with
+  `variableCollectionUpsert(skipDeploys:true)`, and `serviceInstanceDeployV2(commitSha)` for api and
+  mcp, Postgres untouched.
+  - Six Alembic revisions to `3cb1c5e71f26` in under a second.
+  - `pgvector_hnsw_indexes` built halfvec(3072) HNSW indexes, so the database grew 226 → 338 MB.
+  - `postgres_graph_source_ref_tables` wrote 5,795 node and 10,186 edge refs, exactly as rehearsed.
+  - `reembed_local_default_embedding_model` was a no-op: no vector changed and no model calls fired.
+  - Both services were SUCCESS about 2 minutes after the deploy call.
+  - Concurrent writes during that window could lose source refs, so pause `remember` while it runs.
+- **After:** the API's public domain was deleted (now a Railway 404). The bearer header was added
+  to every MCP client (Claude Code, Codex, OpenCode, two Gemini configs). Verified: `/health`
+  1.6.11, 43 datasets, anonymous and wrong token 401, recall 200.
 
 **Cognee source update, merged 2026-11-17:** API 1.6.8 and MCP `main-5870f15` were rehearsed as
 a pair on the actual Railway `postgres-ssl:18` source image (current PostgreSQL 18.6/pgvector 0.8.7),
@@ -2609,6 +2647,8 @@ Variables / templates
 - **An image service's image is changed with a change set on `config.services[<templateServiceId>].source.image`.** Every change set ever made is readable with its patch: `templateChangeSets(includeInactive: true) { edges { node { patch status createdAt } } }`. Use it to tell "never staged" from "applied and read back null": WeKnora's docs said ParadeDB v0.25.11 from 2026-10-16 while the definition kept deploying v0.22.2, because that change set had never been staged. Fixed 2026-12-02 (`v0.25.11-pg17`, verified on a fresh copy: pg_search 0.25.11, BM25 index, app 0.9.1); copies deployed before then keep v0.22.2.
 - **Read `serializedConfig` at the right depth.** Healthcheck is `services[id].deploy.healthcheckPath` and the public domain is `services[id].networking.serviceDomains`; a flat read of `services[id].healthcheckPath` returns null for a perfectly good template and looks like generation dropped them.
 - Daily volume backups: `volumeInstanceBackupScheduleUpdate(volumeInstanceId, kinds:[DAILY])`. The enum is **`VolumeInstanceBackupScheduleKind`** (DAILY/WEEKLY/MONTHLY), it takes the **volumeInstanceId** not the volumeId, `VolumeInstanceUpdateInput` carries no backup field, and nothing on `VolumeInstance` reads the schedule back. An on-demand backup before a risky update is `volumeInstanceBackupCreate(volumeInstanceId, name)`, which returns a workflowId; confirm it with `volumeInstanceBackupList(volumeInstanceId) { id name createdAt referencedMB }` (used before the live OpenKnowledge and ReMe upgrades, 2026-12-02).
+- **A database with no public port can still be dumped:** `railway ssh -p <project> -s Postgres -e production -- sh -c 'pg_dump -U "$PGUSER" -d "$PGDATABASE" -Fc | base64 -w 0' > dump.b64`, then `base64 -d`. Base64 survives the SSH channel, and `pg_restore --list` validates the result. Use a `postgres:<major>` container locally when the server's major version is newer than the local `pg_dump`.
+- **Stage a variable without a redeploy:** `variableCollectionUpsert(input:{…, skipDeploys:true})`. Use it to set a secret the next deploy needs (a gate token) without restarting the old build first.
 - `builder: "DOCKERFILE"` is **not** a valid `ServiceInstanceUpdateInput` value and returns "Problem processing request". Omit it; railway.json declares the builder and Railway detects the Dockerfile. Isolate one field at a time when a whole input is rejected.
 - A reference volume provisions at the **plan default** (50 GB observed on Pro). Always set the template's size with `templateVolumeUpdate`.
 - **Audit it from the definition: a `serializedConfig.services[id].volumeMounts[id]` with a `mountPath` and no `sizeMB` means every one-click copy gets the plan default.** HertzBeat shipped 50 GB volumes that way for three weeks; on 2026-09-28 eleven older templates still had at least one unsized mount (cognee, multica, longmemory, fabric, projectmem, gortex, observal, weknora, everos, notesnook, laminar) — 20 mounts, all sized that day: Redis, and Postgres beside a ClickHouse that holds the bulk data (Observal, Laminar), at 1024 MB, everything else at 5120 MB. `templateVolumeUpdate` then shows up as `sizeMB` on the same mount, and a fresh `railway deploy -t projectmem` provisioned exactly 5120. Copies deployed before the fix keep their 50 GB — volumes never shrink.
@@ -2702,7 +2742,7 @@ not rehearsed with an existing database. `DO_NOT_TRACK=true` remains baked in.
 
 | Template | Code | Services | Key decisions and lessons |
 |---|---|---|---|
-| Cognee AI Memory Platform with MCP | `cognee-ai-memory-p-1` | cognee-api (`cognee/cognee:1.6.11`), cognee-mcp (`main-c78a56f`, built from the v1.6.11 release commit, http `/mcp`), Postgres (`postgres-ssl:18`, pgvector 0.8.7) | MCP 421 fixed with the DNS-rebinding flag; `EMBEDDING_API_KEY=${{LLM_API_KEY}}`; personal instance later switched to cheaper OpenRouter models; the old README code `SKKN1Y` was dead; 1.6.4 no longer signs tokens with the public `super_secret`, so a deployment with auth on needs `FASTAPI_USERS_JWT_SECRET` or every restart invalidates tokens; **MCP transport remains unauthenticated even with a backend key**; standard PG18/pgvector upgrade/replacement and logical rollback were rehearsed, raw files still need their own archive; 1.6.11 moves graph source refs into their own tables and stores new collections as `halfvec` (pgvector ≥ 0.7.0), rehearsed in place on Railway with a stub LLM (§5.5) |
+| Cognee AI Memory Platform with MCP | `cognee-ai-memory-p-1` | cognee-api (`cognee/cognee:1.6.11`), cognee-mcp (`main-c78a56f`, built from the v1.6.11 release commit, http `/mcp`), Postgres (`postgres-ssl:18`, pgvector 0.8.7) | MCP 421 fixed with the DNS-rebinding flag; `EMBEDDING_API_KEY=${{LLM_API_KEY}}`; personal instance later switched to cheaper OpenRouter models; the old README code `SKKN1Y` was dead; 1.6.4 no longer signs tokens with the public `super_secret`, so a deployment with auth on needs `FASTAPI_USERS_JWT_SECRET` or every restart invalidates tokens; **MCP transport had no auth of its own; since 2026-12-03 a Caddy bearer gate (`MCP_AUTH_TOKEN`) fronts it and the API has no public domain**; standard PG18/pgvector upgrade/replacement and logical rollback were rehearsed, raw files still need their own archive; 1.6.11 moves graph source refs into their own tables and stores new collections as `halfvec` (pgvector ≥ 0.7.0), rehearsed in place on Railway with a stub LLM (§5.5) |
 | Multica | `multica` | frontend (Next.js), backend (Go, `/readyz`, uploads volume), pgvector | Turned a stale fork into a thin wrapper over `ghcr.io/multica-ai/*` (v0.4.41, now v0.14.0 with `DO_NOT_TRACK=true` baked in because v0.4.44's deployment telemetry ignores `ANALYTICS_DISABLED`); `RESEND_API_KEY=" "` default broke login (500) — blank optional defaults; realtime works through the frontend proxy despite upstream docs; rollback logs schema errors; v0.6.3 closes a removed member's realtime socket (on v0.6.2 it kept receiving the workspace's events, reproduced) |
 | projectmem | `projectmem` | projectmem (Python, volume `/data`) | No upstream image: `pip install projectmem==0.3.7 mcp==2.2.0` (0.3.7 adds the `start_session` and `precheck_files` tools); stdio-only tool wrapped in a Starlette Streamable-HTTP app with bearer auth; entrypoint registers projects idempotently; `serviceConnect` instead of `railway add -r` |
 | gortex | `gortex` | gortex (Go binary v0.64.12, cosign-verified checksums, XDG dirs on `/data`, 5120 MB volume), web (Next.js behind Caddy basic auth) | Default repo `gortexhq/web` since 2026-12-02 (gortex's own repo peaks at ~19 GB on its first index, §5.8); `GORTEX_TOOLS=readonly`; socket/pid in `/tmp`; Caddy injects the daemon token so the browser never sees it; from v0.64.8 the daemon 403s any browser `Origin`, so Caddy refuses cross-site `/v1` requests itself and strips `Origin` from same-origin ones; `/healthz` proxied to Node; repo connection lag |
