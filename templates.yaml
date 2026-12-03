@@ -840,3 +840,103 @@ templates:
           - "web/docs/docs/quick-start.md"
           - "web/docs/docs/introduction.md"
           - "LICENSE"
+
+  - name: GoModel AI Gateway
+    template_repo: RockinPaul/gomodel_railway_template
+    deploy_url: https://railway.com/deploy/gomodel-ai-gateway
+    notes: 'Thin FROM of the official distroless image, run as root (USER 0:0) because the image has no shell to chown the root-owned /app/data volume. SQLite + media on a 1024 MB volume, PID file in /tmp. Master and encryption keys generated (48 chars); providers are added in the dashboard (encrypted at rest), so no template inputs. Upstream releases about weekly. MIT.'
+    upstreams:
+      - name: enterpilot/gomodel image
+        repo: ENTERPILOT/GoModel
+        kind: tag
+        tag_formats: ["v{version}"]
+        tag_pattern: '^v\d+\.\d+\.\d+$'
+        pins:
+          - file: Dockerfile
+            pattern: '^FROM\s+enterpilot/gomodel:(?P<version>[^\s@]+)'
+        relevant_paths:
+          - "Dockerfile"
+          - ".env.template"
+          - "config/**"
+          - "internal/storage/**"
+          - "internal/encryption/**"
+
+  - name: kuvasz
+    template_repo: RockinPaul/kuvasz_railway_template
+    deploy_url: https://railway.com/deploy/kuvasz
+    notes: 'UNPUBLISHED draft (workspace publishing limit, 2026-12-03); deploy_url becomes valid once published. Official image + Postgres built from postgres/Dockerfile (postgres-ssl:18 with PGDATA baked) so the template has no literal variables; DB port/name/user baked into the kuvasz image. Admin password, REST key, MCP key and JWT secret generated; MCP enabled with its own key. AGPL-3.0.'
+    upstreams:
+      - name: kuvaszmonitoring/kuvasz image
+        repo: kuvasz-uptime/kuvasz
+        kind: tag
+        tag_pattern: '^\d+\.\d+\.\d+$'
+        pins:
+          - file: Dockerfile
+            pattern: '^FROM\s+kuvaszmonitoring/kuvasz:(?P<version>[^\s@]+)'
+        relevant_paths:
+          - "app/docker/**"
+          - "app/src/main/resources/application*.yml"
+          - "docs/docs/setup/configuration.md"
+          - "docs/docs/upgrade-notes.md"
+
+  - name: Doop
+    template_repo: RockinPaul/doop_railway_template
+    deploy_url: https://railway.com/deploy/doop
+    notes: 'UNPUBLISHED draft (workspace publishing limit, 2026-12-03). Built from upstream source at the pinned tag with a small patch (seeded owner before listen, closed signup, production mail-log suppression, x-real-ip); Postgres 16 from the repo''s /postgres with PGDATA baked. PORT is the template value 440${{secret(1, "0")}} = 4400 so it survives generation. AGPL-3.0.'
+    upstreams:
+      - name: Doop server and browser client
+        repo: doop-design/doop
+        kind: tag
+        tag_pattern: '^v\d+\.\d+\.\d+$'
+        pins:
+          - file: Dockerfile
+            pattern: '^ARG\s+DOOP_TAG=(?P<version>v\d+\.\d+\.\d+)$'
+        patched_files_glob: "doop-railway.patch"
+        relevant_paths:
+          - "Dockerfile"
+          - "package.json"
+          - "bun.lock"
+          - "server/**"
+          - "shared/**"
+          - "src/**"
+
+  - name: doska
+    template_repo: RockinPaul/doska_railway_template
+    deploy_url: https://railway.com/deploy/doska
+    notes: 'UNPUBLISHED draft (workspace publishing limit, 2026-12-03). web (nginx wrapper using upstream local-resolver envsh, Upgrade headers) + server + stock Postgres with PGDATA=${{RAILWAY_VOLUME_MOUNT_PATH}}/pgdata. PORT is ${{secret(4, "8")}} = 8888 on both HTTP services. Young project with frequent betas: pin stable tags only. MIT.'
+    upstreams:
+      - name: doska server and web images
+        repo: romenkova/doska
+        kind: tag
+        tag_formats: ["v{version}"]
+        tag_pattern: '^v\d+\.\d+\.\d+$'
+        pins:
+          - file: server/Dockerfile
+            pattern: '^FROM ghcr\.io/romenkova/doska-server:(?P<version>\d+\.\d+\.\d+)$'
+          - file: web/Dockerfile
+            pattern: '^FROM ghcr\.io/romenkova/doska-web:(?P<version>\d+\.\d+\.\d+)$'
+        relevant_paths:
+          - "apps/client/nginx.conf"
+          - "apps/server/src/env.ts"
+          - "apps/server/src/auth/**"
+          - "apps/server/src/routes/**"
+          - "packages/file-storage/**"
+
+  - name: Trade Journal
+    template_repo: RockinPaul/trade-journal_railway_template
+    deploy_url: https://railway.com/deploy/trade-journal
+    notes: 'UNPUBLISHED draft (workspace publishing limit, 2026-12-03). Builds the unchanged upstream app at a pinned commit (upstream has no tags or releases; schema still moving). SQLite + attachments (BLOBs) on a 5120 MB /data volume, one replica. JOURNAL_PASSWORD (required at boot) and JOURNAL_SECRET generated; never rotate JOURNAL_SECRET (it encrypts broker credentials). PORT is 300${{secret(1, "0")}} = 3000; HOSTNAME=:: set in the entrypoint. Independent deployment, no LuxAlgo branding. MIT.'
+    upstreams:
+      - name: Trade Journal standalone web app
+        repo: LuxAlgo/trade-journal
+        kind: commit
+        releases: false
+        pins:
+          - file: Dockerfile
+            pattern: '^ARG\s+TRADE_JOURNAL_COMMIT=(?P<version>[0-9a-f]{40})$'
+        relevant_paths:
+          - "Dockerfile"
+          - "pnpm-workspace.yaml"
+          - "pnpm-lock.yaml"
+          - "apps/web/**"
+          - "packages/**"

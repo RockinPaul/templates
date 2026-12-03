@@ -6,40 +6,45 @@ Notes and guides for building one-click **Railway marketplace templates** that w
 
 Template repositories built with it:
 
-| Template | Deploy | Repo |
-|---|---|---|
-| Cognee AI Memory Platform with MCP | https://railway.com/deploy/cognee-ai-memory-p-1 | [cognee_railway_template](https://github.com/RockinPaul/cognee_railway_template) |
-| Multica | https://railway.com/deploy/multica | [multica_railway_template](https://github.com/RockinPaul/multica_railway_template) |
-| LongMemory | https://railway.com/deploy/longmemory | [longmemory_railway_template](https://github.com/RockinPaul/longmemory_railway_template) |
-| Fabric | https://railway.com/deploy/fabric | [fabric_railway_template](https://github.com/RockinPaul/fabric_railway_template) |
-| projectmem | https://railway.com/deploy/projectmem | [projectmem_railway_template](https://github.com/RockinPaul/projectmem_railway_template) |
-| gortex | https://railway.com/deploy/gortex | [gortex_railway_template](https://github.com/RockinPaul/gortex_railway_template) |
-| Observal | https://railway.com/deploy/observal | [observal_railway_template](https://github.com/RockinPaul/observal_railway_template) |
-| WeKnora | https://railway.com/deploy/weknora | [weknora_railway_template](https://github.com/RockinPaul/weknora_railway_template) |
-| EverOS | https://railway.com/deploy/everos | [everos_railway_template](https://github.com/RockinPaul/everos_railway_template) |
-| Notesnook Sync Server | https://railway.com/deploy/notesnook-sync-server | [notesnook_railway_template](https://github.com/RockinPaul/notesnook_railway_template) |
-| Pipecat | https://railway.com/deploy/pipecat | [pipecat-railway-template](https://github.com/RockinPaul/pipecat-railway-template) |
-| OpenPencil | https://railway.com/deploy/openpencil | [openpencil-railway-template](https://github.com/RockinPaul/openpencil-railway-template) |
-| Persistent mise Workspace | https://railway.com/deploy/persistent-mise-workspace | [mise-railway-template](https://github.com/RockinPaul/mise-railway-template) |
-| Apache HertzBeat | https://railway.com/deploy/apache-hertzbeat | [hertzbeat_railway_template](https://github.com/RockinPaul/hertzbeat_railway_template) |
-| Laminar | https://railway.com/deploy/laminar | [lmnr_railway_template](https://github.com/RockinPaul/lmnr_railway_template) |
-| OpenKnowledge | https://railway.com/deploy/openknowledge | [openknowledge_railway_template](https://github.com/RockinPaul/openknowledge_railway_template) |
-| tlbx | https://railway.com/deploy/tlbx | [tlbx_railway_template](https://github.com/RockinPaul/tlbx_railway_template) |
-| codeg | https://railway.com/deploy/codeg | [codeg_railway_template](https://github.com/RockinPaul/codeg_railway_template) |
-| Orca | https://railway.com/deploy/orca | [orca_railway_template](https://github.com/RockinPaul/orca_railway_template) |
-| DSH + LongMemory | https://railway.com/deploy/dsh-longmemory | [dsh_railway_template](https://github.com/RockinPaul/dsh_railway_template) |
-| Mirage Daemon | https://railway.com/deploy/mirage-daemon | [mirage_railway_template](https://github.com/RockinPaul/mirage_railway_template) |
-| Yao Agents | https://railway.com/deploy/yao-agents | [yao_railway_template](https://github.com/RockinPaul/yao_railway_template) |
-| HolyClaude Workstation | https://railway.com/deploy/holyclaude-workstation | [holyclaude_railway_template](https://github.com/RockinPaul/holyclaude_railway_template) |
-| Octop | https://railway.com/deploy/octop | [octop_railway_template](https://github.com/RockinPaul/octop_railway_template) |
-| Coddy | https://railway.com/deploy/coddy | [coddy_railway_template](https://github.com/RockinPaul/coddy_railway_template) |
-| PenguinHarness | https://railway.com/deploy/penguinharness | [penguin_railway_template](https://github.com/RockinPaul/penguin_railway_template) |
-| Scrumboy | https://railway.com/deploy/scrumboy-1 | [scrumboy_railway_template](https://github.com/RockinPaul/scrumboy_railway_template) |
-| Trivy Server | https://railway.com/deploy/trivy-server | [trivy_railway_template](https://github.com/RockinPaul/trivy_railway_template) |
-| QwenPaw | https://railway.com/deploy/qwenpaw-1 | [qwenpaw_railway_template](https://github.com/RockinPaul/qwenpaw_railway_template) |
-| ReMe | https://railway.com/deploy/reme | [reme_railway_template](https://github.com/RockinPaul/reme_railway_template) |
-| PaddleOCR | https://railway.com/deploy/paddleocr | [paddleocr_railway_template](https://github.com/RockinPaul/paddleocr_railway_template) |
-| Marmot | https://railway.com/deploy/marmot | [marmot_railway_template](https://github.com/RockinPaul/marmot_railway_template) |
+| Template | Deploy | Repo | Listing |
+|---|---|---|---|
+| Cognee AI Memory Platform with MCP | https://railway.com/deploy/cognee-ai-memory-p-1 | [cognee_railway_template](https://github.com/RockinPaul/cognee_railway_template) | live |
+| Multica | https://railway.com/deploy/multica | [multica_railway_template](https://github.com/RockinPaul/multica_railway_template) | live |
+| LongMemory | https://railway.com/deploy/longmemory | [longmemory_railway_template](https://github.com/RockinPaul/longmemory_railway_template) | live |
+| Fabric | https://railway.com/deploy/fabric | [fabric_railway_template](https://github.com/RockinPaul/fabric_railway_template) | live |
+| projectmem | https://railway.com/deploy/projectmem | [projectmem_railway_template](https://github.com/RockinPaul/projectmem_railway_template) | unpublished 2026-12-03 |
+| gortex | https://railway.com/deploy/gortex | [gortex_railway_template](https://github.com/RockinPaul/gortex_railway_template) | unpublished 2026-12-03 |
+| Observal | https://railway.com/deploy/observal | [observal_railway_template](https://github.com/RockinPaul/observal_railway_template) | unpublished 2026-12-03 |
+| WeKnora | https://railway.com/deploy/weknora | [weknora_railway_template](https://github.com/RockinPaul/weknora_railway_template) | live |
+| EverOS | https://railway.com/deploy/everos | [everos_railway_template](https://github.com/RockinPaul/everos_railway_template) | unpublished 2026-12-03 |
+| Notesnook Sync Server | https://railway.com/deploy/notesnook-sync-server | [notesnook_railway_template](https://github.com/RockinPaul/notesnook_railway_template) | unpublished 2026-12-03 |
+| Pipecat | https://railway.com/deploy/pipecat | [pipecat-railway-template](https://github.com/RockinPaul/pipecat-railway-template) | live |
+| OpenPencil | https://railway.com/deploy/openpencil | [openpencil-railway-template](https://github.com/RockinPaul/openpencil-railway-template) | unpublished 2026-12-03 |
+| Persistent mise Workspace | https://railway.com/deploy/persistent-mise-workspace | [mise-railway-template](https://github.com/RockinPaul/mise-railway-template) | live |
+| Apache HertzBeat | https://railway.com/deploy/apache-hertzbeat | [hertzbeat_railway_template](https://github.com/RockinPaul/hertzbeat_railway_template) | unpublished 2026-12-03 |
+| Laminar | https://railway.com/deploy/laminar | [lmnr_railway_template](https://github.com/RockinPaul/lmnr_railway_template) | unpublished 2026-12-03 |
+| OpenKnowledge | https://railway.com/deploy/openknowledge | [openknowledge_railway_template](https://github.com/RockinPaul/openknowledge_railway_template) | live |
+| tlbx | https://railway.com/deploy/tlbx | [tlbx_railway_template](https://github.com/RockinPaul/tlbx_railway_template) | live |
+| codeg | https://railway.com/deploy/codeg | [codeg_railway_template](https://github.com/RockinPaul/codeg_railway_template) | live |
+| Orca | https://railway.com/deploy/orca | [orca_railway_template](https://github.com/RockinPaul/orca_railway_template) | live |
+| DSH + LongMemory | https://railway.com/deploy/dsh-longmemory | [dsh_railway_template](https://github.com/RockinPaul/dsh_railway_template) | live |
+| Mirage Daemon | https://railway.com/deploy/mirage-daemon | [mirage_railway_template](https://github.com/RockinPaul/mirage_railway_template) | unpublished 2026-12-03 |
+| Yao Agents | https://railway.com/deploy/yao-agents | [yao_railway_template](https://github.com/RockinPaul/yao_railway_template) | unpublished 2026-12-03 |
+| HolyClaude Workstation | https://railway.com/deploy/holyclaude-workstation | [holyclaude_railway_template](https://github.com/RockinPaul/holyclaude_railway_template) | live |
+| Octop | https://railway.com/deploy/octop | [octop_railway_template](https://github.com/RockinPaul/octop_railway_template) | live |
+| Coddy | https://railway.com/deploy/coddy | [coddy_railway_template](https://github.com/RockinPaul/coddy_railway_template) | unpublished 2026-12-03 |
+| PenguinHarness | https://railway.com/deploy/penguinharness | [penguin_railway_template](https://github.com/RockinPaul/penguin_railway_template) | unpublished 2026-12-03 |
+| Scrumboy | https://railway.com/deploy/scrumboy-1 | [scrumboy_railway_template](https://github.com/RockinPaul/scrumboy_railway_template) | unpublished 2026-12-03 |
+| Trivy Server | https://railway.com/deploy/trivy-server | [trivy_railway_template](https://github.com/RockinPaul/trivy_railway_template) | unpublished 2026-12-03 |
+| QwenPaw | https://railway.com/deploy/qwenpaw-1 | [qwenpaw_railway_template](https://github.com/RockinPaul/qwenpaw_railway_template) | unpublished 2026-12-03 |
+| ReMe | https://railway.com/deploy/reme | [reme_railway_template](https://github.com/RockinPaul/reme_railway_template) | live |
+| PaddleOCR | https://railway.com/deploy/paddleocr | [paddleocr_railway_template](https://github.com/RockinPaul/paddleocr_railway_template) | live |
+| Marmot | https://railway.com/deploy/marmot | [marmot_railway_template](https://github.com/RockinPaul/marmot_railway_template) | unpublished 2026-12-03 |
+| GoModel AI Gateway | https://railway.com/deploy/gomodel-ai-gateway | [gomodel_railway_template](https://github.com/RockinPaul/gomodel_railway_template) | live |
+| kuvasz | draft `kI-NzY` | [kuvasz_railway_template](https://github.com/RockinPaul/kuvasz_railway_template) | tested draft, not yet published |
+| Doop | draft `Cr0PjV` | [doop_railway_template](https://github.com/RockinPaul/doop_railway_template) | tested draft, not yet published |
+| doska | draft `sMrLCZ` | [doska_railway_template](https://github.com/RockinPaul/doska_railway_template) | tested draft, not yet published |
+| Trade Journal | draft `vTqbfc` | [trade-journal_railway_template](https://github.com/RockinPaul/trade-journal_railway_template) | tested draft, not yet published |
 
 ## Weekly upstream update assessment
 

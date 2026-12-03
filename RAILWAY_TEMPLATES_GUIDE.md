@@ -284,6 +284,7 @@ Per template: a memory note with ids (project, environment, services, volumes, t
 - `railway deploy -t <code>` uses the template's defaults; missing defaults → interactive prompts → failure without a TTY.
 - Marketplace description ≤ 75 characters. `--image` is a URL. The overview readme has an expected structure (§6).
 - Deployers are notified of updates when the template repo's branch changes.
+- **A live-template limit blocks the next publish.** "This workspace has N live templates, its current limit of M" — base 5 (10 after a year) plus one per five other workspaces that deployed your templates, and at most 3 new templates per 24 h. Unpublish or ask support; see §5.35.
 - **One "hidden" template blocks publishing for the entire workspace.** Railway staff can mark a template hidden by an administrative action. While any template in a workspace carries that status, every publish for that workspace is refused with "You have been blocked from publishing templates. Please reach out to the team for more information." — including a readme-only edit to an unrelated template. Nothing in the API identifies which one: status stays `PUBLISHED`, it still appears in `templateSearch`, `health`/`activeProjects`/`projects`/`totalPayout` show no outlier, and there is no `isHidden` field. Only Railway can clear it. Ask on Central Station, which is the support channel for every plan below Enterprise (email is reserved for sales, security, abuse and privacy, and is documented as possibly unanswered otherwise).
 - **Diagnose publishing state with the CLI, never a hand-rolled mutation.** `railway templates publish|update` succeeded while a `templatePublish` mutation posted to `backboard.railway.com/graphql/v2` with `user.accessToken` kept returning the block error — eight minutes after the CLI had worked, and after Railway had actually lifted the block. Token expiry, `User-Agent` and template identity were each ruled out. The raw endpoint produces **false negatives**: it reported a block that no longer existed, and nearly sent a bug report contradicting the engineer who had just fixed it. Treat the CLI as the source of truth before escalating anything.
 
@@ -2486,6 +2487,71 @@ on the plugin manifest instead would need the binary to print it, which it canno
 
 Upstream also publishes `-previewN` tags; `tag_pattern: '^v\d+\.\d+\.\d+$'` excludes them, and as in
 §5.29 the image tag is semver without the `v` that the git tag carries.
+
+
+### 5.35 Zero-input templates with no change sets, and a publishing limit that comes first (GoModel, kuvasz, Doop, doska, Trade Journal, 2026-12-03)
+
+Five templates were built in one evening by three agents, everything through the `railway` CLI and
+`railway api` (no dashboard, no internal change-set endpoint). Agents built to a generated,
+UNPUBLISHED draft; only the lead published.
+
+**The publishing limit is checked before anything else.** `railway templates publish` refused the
+first new template with "This workspace has 32 live templates, its current limit of 17. Unpublish one
+to publish another." Railway's rule (docs, "Publishing limits"): a workspace 30 days to 1 year old
+gets 5 live templates (10 after a year), plus one for every five other workspaces that deployed any of
+its templates; at most 3 *new* templates per 24 hours; support can raise it for a catalog. The user
+unpublished the 16 templates nobody had ever deployed (listings saved first, so each can be
+republished as it was) and published GoModel; kuvasz, Doop, doska and Trade Journal stay tested drafts. **Count
+live templates against the limit before promising a publish date.** An unpublished draft still
+deploys with `railway deploy -t <draftCode>` from the owning workspace, so it can be one-click tested
+in full before it ever goes live.
+
+**Literal values without a change set.** Generation nulls literal defaults (§5.17). Three ways around
+it that survived generation and resolved correctly in one-click copies:
+
+- **Bake constants into the image** (`ENV ADMIN_USER=admin`, `ENV DATABASE_PORT=5432`) and delete the
+  service variable.
+- **A constant written as a secret expression.** `${{secret(4, "8")}}` is `8888`;
+  `440${{secret(1, "0")}}` is `4400`, `300${{secret(1, "0")}}` is `3000`. Both are kept verbatim by generation, so a `PORT` the healthcheck
+  needs survives as a non-blank default.
+- **A reference with a literal tail.** `${{RAILWAY_VOLUME_MOUNT_PATH}}/pgdata` and
+  `https://${{RAILWAY_PUBLIC_DOMAIN}}` are kept, as is a connection string with literal user and
+  database names around `${{Postgres.POSTGRES_PASSWORD}}`.
+
+**`railway add -d postgres` is the wrong Postgres for a template.** Its service carries `PGDATA`,
+`POSTGRES_USER`, `POSTGRES_DB`, `PGPORT`, `SSL_CERT_DAYS` and `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` as
+literals; the generated kuvasz draft turned all six into blank required fields. Either build Postgres
+from the template repo (`postgres/Dockerfile` = `FROM ghcr.io/railwayapp-templates/postgres-ssl:18` +
+`ENV PGDATA=/var/lib/postgresql/data/pgdata`, service `rootDirectory` `/postgres`) and keep only
+`POSTGRES_PASSWORD=${{secret(32)}}`, or keep the stock image and set `PGDATA` to the reference form
+above. Consumers then reference `${{Postgres.RAILWAY_PRIVATE_DOMAIN}}` and
+`${{Postgres.POSTGRES_PASSWORD}}`, never `${{Postgres.PGUSER}}`-style variables that no longer exist.
+When you swap the database under a running reference, the old app deployment keeps retrying with the
+old password while it drains; `password authentication failed` lines that stop within a minute are
+that, not a bad reference.
+
+**Generation facts seen on all five:** the template name is the reference project's name (name the
+project as the listing should read; GoModel's became `gomodel-ai-gateway` because `gomodel` was
+taken); `healthcheckTimeout` is dropped (the copy uses the 300 s default); `rootDirectory` and
+`restartPolicyType` are kept; volume sizes are absent until `templateVolumeUpdate`.
+
+**Distroless image + root-owned volume.** GoModel's image runs as uid 65532 with no shell, so no
+entrypoint can chown the mount. `USER 0:0` in the thin wrapper is the honest fix; a distroless static
+binary as root has little to abuse. Keep the PID file off the volume (`PID_FILE=/tmp/…`).
+
+**The independent review still earned its keep on a small template.** codex2 reviewed GoModel and
+kuvasz read-only and found doc claims that were wrong rather than code faults: "401 everywhere except
+`/health`" when `/version` and the dashboard shell are public too; nothing saying that deleting
+`GOMODEL_MASTER_KEY` turns GoModel's authentication off; a `METRICS_ENABLED=true` example that makes
+`/metrics` public unless `METRICS_REQUIRE_AUTH=true` accompanies it; kuvasz's `ENABLE_OIDC` granting
+full rights to every identity the provider accepts unless `OIDC_ALLOWED_EMAILS` is set; and an
+`<ADMIN_API_KEY>` placeholder the marketplace would have stripped. **Review the security sentences
+in the overview as hard as the wrapper: they are what a deployer acts on.**
+
+**Leading three agents.** What worked: one shared brief (rules, steps, handoff format) plus a task
+file per template; a handoff file with the draft's readback, publish arguments and evidence; and the
+lead re-reading every draft with `serializedConfig` instead of trusting the report. Both agents found
+the secret-expression and reference-tail tricks independently, which is how they reached the guide.
 
 ---
 
