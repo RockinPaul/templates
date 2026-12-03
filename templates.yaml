@@ -864,7 +864,7 @@ templates:
   - name: kuvasz
     template_repo: RockinPaul/kuvasz_railway_template
     deploy_url: https://railway.com/deploy/kuvasz
-    notes: 'UNPUBLISHED draft (workspace publishing limit, 2026-12-03); deploy_url becomes valid once published. Official image + Postgres built from postgres/Dockerfile (postgres-ssl:18 with PGDATA baked) so the template has no literal variables; DB port/name/user baked into the kuvasz image. Admin password, REST key, MCP key and JWT secret generated; MCP enabled with its own key. AGPL-3.0.'
+    notes: 'Published 2026-12-03. Official image + Postgres built from postgres/Dockerfile (postgres-ssl:18 with PGDATA baked) so the template has no literal variables; DB port/name/user baked into the kuvasz image. Admin password, REST key, MCP key and JWT secret generated; MCP enabled with its own key. AGPL-3.0.'
     upstreams:
       - name: kuvaszmonitoring/kuvasz image
         repo: kuvasz-uptime/kuvasz
@@ -903,7 +903,7 @@ templates:
   - name: doska
     template_repo: RockinPaul/doska_railway_template
     deploy_url: https://railway.com/deploy/doska
-    notes: 'UNPUBLISHED draft (workspace publishing limit, 2026-12-03). web (nginx wrapper using upstream local-resolver envsh, Upgrade headers) + server + stock Postgres with PGDATA=${{RAILWAY_VOLUME_MOUNT_PATH}}/pgdata. PORT is ${{secret(4, "8")}} = 8888 on both HTTP services. Young project with frequent betas: pin stable tags only. MIT.'
+    notes: 'Published 2026-12-03. web (nginx wrapper using upstream local-resolver envsh, Upgrade headers) + server + stock Postgres with PGDATA=${{RAILWAY_VOLUME_MOUNT_PATH}}/pgdata. PORT is ${{secret(4, "8")}} = 8888 on both HTTP services. Young project with frequent betas: pin stable tags only. MIT.'
     upstreams:
       - name: doska server and web images
         repo: romenkova/doska

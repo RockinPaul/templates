@@ -2501,7 +2501,11 @@ to publish another." Railway's rule (docs, "Publishing limits"): a workspace 30 
 gets 5 live templates (10 after a year), plus one for every five other workspaces that deployed any of
 its templates; at most 3 *new* templates per 24 hours; support can raise it for a catalog. The user
 unpublished the 16 templates nobody had ever deployed (listings saved first, so each can be
-republished as it was) and published GoModel; kuvasz, Doop, doska and Trade Journal stay tested drafts. **Count
+republished as it was) and published GoModel; later LongMemory and ReMe (also never deployed) went
+too, and kuvasz and doska were published 15 minutes apart. Doop and Trade Journal stay tested drafts.
+**A template's `projects` count only includes other workspaces:** GoModel and four drafts each had our
+own one-click test deploys and still read `projects: 0`, so `projects > 0` means a real outside user
+(Fabric, tlbx, Octop, codeg and mise all had one), and `projects: 0` is the honest "never deployed". **Count
 live templates against the limit before promising a publish date.** An unpublished draft still
 deploys with `railway deploy -t <draftCode>` from the owning workspace, so it can be one-click tested
 in full before it ever goes live.
