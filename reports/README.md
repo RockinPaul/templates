@@ -4,6 +4,7 @@ Weekly reports written by `scripts/assess_template_updates.py` (GitHub Actions, 
 
 | Date | Update recommended | Review | Minor drift | Up to date | Unknown |
 |---|---:|---:|---:|---:|---:|
+| [2026-12-04](2026-12-04.md) | 8 | 14 | 10 | 5 | 0 |
 | [2026-11-27](2026-11-27.md) | 23 | 6 | 2 | 1 | 0 |
 | [2026-11-20](2026-11-20.md) | 17 | 10 | 4 | 1 | 0 |
 | [2026-11-17](2026-11-17.md) | 10 | 14 | 6 | 2 | 0 |
