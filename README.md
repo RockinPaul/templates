@@ -6,7 +6,7 @@ Notes and guides for building one-click **Railway marketplace templates** that w
 
 Template repositories built with it:
 
-| Published (17) | Unpublished (20) |
+| Published (18) | Unpublished (19) |
 |---|---|
 | [Cognee AI Memory Platform with MCP](https://railway.com/deploy/cognee-ai-memory-p-1) · [repo](https://github.com/RockinPaul/cognee_railway_template) | [LongMemory](https://github.com/RockinPaul/longmemory_railway_template) · `longmemory` |
 | [Multica](https://railway.com/deploy/multica) · [repo](https://github.com/RockinPaul/multica_railway_template) | [projectmem](https://github.com/RockinPaul/projectmem_railway_template) · `projectmem` |
@@ -25,11 +25,10 @@ Template repositories built with it:
 | [GoModel AI Gateway](https://railway.com/deploy/gomodel-ai-gateway) · [repo](https://github.com/RockinPaul/gomodel_railway_template) | [Trivy Server](https://github.com/RockinPaul/trivy_railway_template) · `trivy-server` |
 | [kuvasz](https://railway.com/deploy/kuvasz) · [repo](https://github.com/RockinPaul/kuvasz_railway_template) | [QwenPaw](https://github.com/RockinPaul/qwenpaw_railway_template) · `qwenpaw-1` |
 | [doska](https://railway.com/deploy/doska) · [repo](https://github.com/RockinPaul/doska_railway_template) | [ReMe](https://github.com/RockinPaul/reme_railway_template) · `reme` |
-|  | [Marmot](https://github.com/RockinPaul/marmot_railway_template) · `marmot` |
+| [Trade Journal](https://railway.com/deploy/trade-journal) · [repo](https://github.com/RockinPaul/trade-journal_railway_template) | [Marmot](https://github.com/RockinPaul/marmot_railway_template) · `marmot` |
 |  | [Doop](https://github.com/RockinPaul/doop_railway_template) · `Cr0PjV` (tested draft, never published) |
-|  | [Trade Journal](https://github.com/RockinPaul/trade-journal_railway_template) · `vTqbfc` (tested draft, never published) |
 
-Listing status read from Railway on 2026-12-16. A published name links to its one-click deploy page. An unpublished entry links to its repo and shows its template code: the repo and the template definition remain, and the template still deploys from the owning workspace with `railway deploy -t <code>`. Eighteen were unpublished on 2026-12-03 to fit the workspace limit of 17 live templates; Doop and Trade Journal wait for a free slot.
+Listing status read from Railway on 2026-12-27. A published name links to its one-click deploy page. An unpublished entry links to its repo and shows its template code: the repo and the template definition remain, and the template still deploys from the owning workspace with `railway deploy -t <code>`. Eighteen were unpublished on 2026-12-03 to fit the workspace limit of 17 live templates. The limit rose to 18 and Trade Journal was published into that slot on 2026-12-27; Doop waits for the next one.
 
 ## Weekly upstream update assessment
 
