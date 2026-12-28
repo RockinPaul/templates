@@ -63,7 +63,7 @@ templates:
   - name: Cognee AI Memory Platform with MCP
     template_repo: RockinPaul/cognee_railway_template
     deploy_url: https://railway.com/deploy/cognee-ai-memory-p-1
-    notes: 'Standard storage is PostgreSQL/pgvector, not Ladybug; API raw files have no volume by default. Upgrade API/MCP together and retain a logical database backup plus raw archive for rollback; old images cannot read the newer Alembic revision. MCP backend credentials do not authenticate its public transport. API-mode string inputs are literal uploads; source-ingestion opt-ins belong on the API and remain unset. See guide §5.5.'
+    notes: 'Standard storage is PostgreSQL/pgvector, not Ladybug; API raw files have no volume by default. Upgrade API/MCP together and retain a logical database backup plus raw archive for rollback; old images cannot read the newer Alembic revision. The MCP gate swaps the client token for an API key it creates (mcp/api_key.py); that key does not authenticate MCP callers. API-mode string inputs are literal uploads; source-ingestion opt-ins belong on the API and remain unset. See guide §5.5.'
     upstreams:
       - name: cognee API image
         repo: topoteretes/cognee
@@ -273,7 +273,7 @@ templates:
   - name: tlbx
     template_repo: RockinPaul/tlbx_railway_template
     deploy_url: https://railway.com/deploy/tlbx
-    notes: 'Pin a stable tag and both Linux archive digests. Native AOT bundles mt/mthost/mtagenthost; no separate .NET runtime. Password login through Caddy needs no Local Connect pairing; previews share the main listener. See guide §5.19.'
+    notes: 'Pin a stable tag and both Linux archive digests (upstream releases almost daily). The image runs tlbx-server directly, not the tlbx/mt supervisor; no separate .NET runtime. Password login through Caddy needs no Local Connect pairing; previews share the main listener. See guide §5.19.'
     upstreams:
       - name: tlbx (release binary)
         repo: tlbx-ai/tlbx
@@ -284,13 +284,12 @@ templates:
           - file: tlbx/Dockerfile
             pattern: '^ARG\s+TLBX_VERSION=(?P<version>v[\d.]+)'
         relevant_paths:
-          - "src/Ai.Tlbx.MidTerm/Startup/**"
-          - "src/Ai.Tlbx.MidTerm/Program.cs"
-          - "src/Ai.Tlbx.MidTerm/Ai.Tlbx.MidTerm.csproj"
-          - "src/Ai.Tlbx.MidTerm/Services/Auth*.cs"
-          - "src/Ai.Tlbx.MidTerm/Settings/**"
-          - "src/Ai.Tlbx.MidTerm/Services/Browser/BrowserPreviewOriginService.cs"
-          - "src/Ai.Tlbx.MidTerm/Services/WebPreview/**"
+          - "src/Ai.Tlbx.Ade.Server/Startup/**"
+          - "src/Ai.Tlbx.Ade.Server/Program.cs"
+          - "src/Ai.Tlbx.Ade.Server/Settings/**"
+          - "src/Ai.Tlbx.Ade.Server/Services/Security/**"
+          - "src/Ai.Tlbx.Ade.Server/Services/WebPreview/**"
+          - "deploy/enterprise/linux/**"
           - "docs/CommunicationSecurity.md"
           - "install.sh"
       - name: mise
@@ -313,13 +312,13 @@ templates:
   - name: OpenKnowledge
     template_repo: RockinPaul/openknowledge_railway_template
     deploy_url: https://railway.com/deploy/openknowledge
-    notes: Three services behind one Caddy gateway; npm package pinned by version, proxies by image tag. Google is the default browser provider; README documents other providers including GitLab/OIDC. MCP bearer access is separate. See guide §5.18.
+    notes: UNPUBLISHED 2026-12-28 and kept on the 0.x line on purpose. Upstream 1.x (@inkeep/openknowledge) accepts only local connections, so tag_pattern tracks 0.x only. Three services behind one Caddy gateway; npm package pinned by version, proxies by image tag. Google is the default browser provider; README documents other providers including GitLab/OIDC. MCP bearer access is separate. See guide §5.18.
     upstreams:
       - name: open-knowledge (npm package, installed at a pinned version)
         repo: inkeep/open-knowledge
         kind: tag
         tag_formats: ["v{version}"]
-        tag_pattern: '^v\d+\.\d+\.\d+$'
+        tag_pattern: '^v0\.\d+\.\d+$'
         pins:
           - file: ok/Dockerfile
             pattern: '^ARG\s+OK_VERSION=(?P<version>[\d.]+)'
@@ -882,7 +881,7 @@ templates:
   - name: Doop
     template_repo: RockinPaul/doop_railway_template
     deploy_url: https://railway.com/deploy/doop
-    notes: 'UNPUBLISHED draft (workspace publishing limit, 2026-12-03). Built from upstream source at the pinned tag with a small patch (seeded owner before listen, closed signup, production mail-log suppression, x-real-ip); Postgres 16 from the repo''s /postgres with PGDATA baked. PORT is the template value 440${{secret(1, "0")}} = 4400 so it survives generation. AGPL-3.0.'
+    notes: 'Published 2026-12-28. Built from upstream source at the pinned tag with a small patch (seeded owner before listen in server/bootstrap.ts, closed signup, production mail-log suppression, x-real-ip); Postgres 16 from the repo''s /postgres with PGDATA baked. PORT is the template value 440${{secret(1, "0")}} = 4400 so it survives generation. AGPL-3.0.'
     upstreams:
       - name: Doop server and browser client
         repo: doop-design/doop
