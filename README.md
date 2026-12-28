@@ -14,7 +14,7 @@ Template repositories built with it:
 | [WeKnora](https://railway.com/deploy/weknora) · [repo](https://github.com/RockinPaul/weknora_railway_template) | [Observal](https://github.com/RockinPaul/observal_railway_template) · `observal` |
 | [Pipecat](https://railway.com/deploy/pipecat) · [repo](https://github.com/RockinPaul/pipecat-railway-template) | [EverOS](https://github.com/RockinPaul/everos_railway_template) · `everos` |
 | [Persistent mise Workspace](https://railway.com/deploy/persistent-mise-workspace) · [repo](https://github.com/RockinPaul/mise-railway-template) | [Notesnook Sync Server](https://github.com/RockinPaul/notesnook_railway_template) · `notesnook-sync-server` |
-| [OpenKnowledge](https://railway.com/deploy/openknowledge) · [repo](https://github.com/RockinPaul/openknowledge_railway_template) | [OpenPencil](https://github.com/RockinPaul/openpencil-railway-template) · `openpencil` |
+| [Doop](https://railway.com/deploy/doop) · [repo](https://github.com/RockinPaul/doop_railway_template) | [OpenPencil](https://github.com/RockinPaul/openpencil-railway-template) · `openpencil` |
 | [tlbx](https://railway.com/deploy/tlbx) · [repo](https://github.com/RockinPaul/tlbx_railway_template) | [Apache HertzBeat](https://github.com/RockinPaul/hertzbeat_railway_template) · `apache-hertzbeat` |
 | [codeg](https://railway.com/deploy/codeg) · [repo](https://github.com/RockinPaul/codeg_railway_template) | [Laminar](https://github.com/RockinPaul/lmnr_railway_template) · `laminar` |
 | [Orca](https://railway.com/deploy/orca) · [repo](https://github.com/RockinPaul/orca_railway_template) | [Mirage Daemon](https://github.com/RockinPaul/mirage_railway_template) · `mirage-daemon` |
@@ -26,9 +26,9 @@ Template repositories built with it:
 | [kuvasz](https://railway.com/deploy/kuvasz) · [repo](https://github.com/RockinPaul/kuvasz_railway_template) | [QwenPaw](https://github.com/RockinPaul/qwenpaw_railway_template) · `qwenpaw-1` |
 | [doska](https://railway.com/deploy/doska) · [repo](https://github.com/RockinPaul/doska_railway_template) | [ReMe](https://github.com/RockinPaul/reme_railway_template) · `reme` |
 | [Trade Journal](https://railway.com/deploy/trade-journal) · [repo](https://github.com/RockinPaul/trade-journal_railway_template) | [Marmot](https://github.com/RockinPaul/marmot_railway_template) · `marmot` |
-|  | [Doop](https://github.com/RockinPaul/doop_railway_template) · `Cr0PjV` (tested draft, never published) |
+|  | [OpenKnowledge](https://github.com/RockinPaul/openknowledge_railway_template) · `openknowledge` |
 
-Listing status read from Railway on 2026-12-27. A published name links to its one-click deploy page. An unpublished entry links to its repo and shows its template code: the repo and the template definition remain, and the template still deploys from the owning workspace with `railway deploy -t <code>`. Eighteen were unpublished on 2026-12-03 to fit the workspace limit of 17 live templates. The limit rose to 18 and Trade Journal was published into that slot on 2026-12-27; Doop waits for the next one.
+Listing status read from Railway on 2026-12-28. A published name links to its one-click deploy page. An unpublished entry links to its repo and shows its template code: the repo and the template definition remain, and the template still deploys from the owning workspace with `railway deploy -t <code>`. Eighteen were unpublished on 2026-12-03 to fit the workspace limit of 17 live templates. The limit rose to 18 and Trade Journal was published into that slot on 2026-12-27. On 2026-12-28 OpenKnowledge was unpublished, because upstream 1.x accepts only local connections, and Doop took its place.
 
 ## Weekly upstream update assessment
 
